@@ -2,9 +2,13 @@ import { readFileSync } from "node:fs";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const appVersion = JSON.parse(
-  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
-).version;
+// The add-on build passes its own version (config.json via BUILD_VERSION);
+// the package version is only the fallback for local builds.
+const appVersion =
+  // eslint-disable-next-line no-restricted-properties
+  process.env.NEXT_PUBLIC_APP_VERSION ||
+  JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"))
+    .version;
 const buildTime = new Date().toISOString();
 
 // Import env files to validate at build time. Use jiti so we can load .ts files in here.

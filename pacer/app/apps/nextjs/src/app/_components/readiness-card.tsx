@@ -1,42 +1,18 @@
 "use client";
 
-import type { ReadinessZone } from "@acme/engine";
+import { Lightbulb, TriangleAlert } from "lucide-react";
+
 import { cn } from "@acme/ui";
 
-const zoneConfig: Record<
-  string,
-  { label: string; color: string; bg: string; ring: string }
-> = {
-  prime: {
-    label: "Optimal",
-    color: "text-green-500",
-    bg: "bg-green-500/10",
-    ring: "ring-green-500/30",
-  },
-  high: {
-    label: "Hoch",
-    color: "text-teal-500",
-    bg: "bg-teal-500/10",
-    ring: "ring-teal-500/30",
-  },
-  moderate: {
-    label: "Moderat",
-    color: "text-yellow-500",
-    bg: "bg-yellow-500/10",
-    ring: "ring-yellow-500/30",
-  },
-  low: {
-    label: "Niedrig",
-    color: "text-orange-500",
-    bg: "bg-orange-500/10",
-    ring: "ring-orange-500/30",
-  },
-  poor: {
-    label: "Schwach",
-    color: "text-red-500",
-    bg: "bg-red-500/10",
-    ring: "ring-red-500/30",
-  },
+import type { Tone } from "~/components/tone";
+import { TONE_BG, TONE_TEXT } from "~/components/tone";
+
+const zoneConfig: Record<string, { label: string; tone: Tone }> = {
+  prime: { label: "Optimal", tone: "good" },
+  high: { label: "Hoch", tone: "good" },
+  moderate: { label: "Moderat", tone: "caution" },
+  low: { label: "Niedrig", tone: "elevated" },
+  poor: { label: "Schwach", tone: "concern" },
 };
 
 type DataQualityStatus = "good" | "missing" | "stale";
@@ -48,50 +24,18 @@ interface DataQuality {
   trainingLoad: DataQualityStatus;
 }
 
-const dqDotColor: Record<DataQualityStatus, string> = {
-  good: "text-green-400",
-  stale: "text-yellow-400",
-  missing: "text-red-400",
+const DQ: Record<DataQualityStatus, { tone: Tone; label: string }> = {
+  good: { tone: "good", label: "aktuell" },
+  stale: { tone: "caution", label: "veraltet" },
+  missing: { tone: "concern", label: "fehlt" },
 };
 
-const dqStatusLabel: Record<DataQualityStatus, string> = {
-  good: "gut",
-  stale: "veraltet",
-  missing: "fehlt",
-};
-
-function DataQualityDots({ dq }: { dq: DataQuality }) {
-  const items: [string, DataQualityStatus][] = [
-    ["HRV", dq.hrv],
-    ["Schlaf", dq.sleep],
-    ["Ruhepuls", dq.restingHr],
-    ["Training Load", dq.trainingLoad],
-  ];
-  return (
-    <div
-      className="mt-2 grid grid-cols-2 gap-2 min-[380px]:flex min-[380px]:flex-wrap"
-      role="list"
-      aria-label="Datenqualitätsindikatoren"
-    >
-      {items.map(([label, status]) => (
-        <span
-          key={label}
-          role="listitem"
-          className="text-muted-foreground flex items-center gap-1 text-xs"
-          aria-label={`${label}: ${dqStatusLabel[status]}`}
-          title={`${label}: ${dqStatusLabel[status]}`}
-        >
-          <span
-            className={cn("text-base leading-none", dqDotColor[status])}
-            aria-hidden="true"
-          >
-            ●
-          </span>
-          {label}
-        </span>
-      ))}
-    </div>
-  );
+export interface ReadinessComponent {
+  label: string;
+  /** 0–100, higher is better. */
+  value: number | null;
+  tone?: Tone;
+  verdict?: string;
 }
 
 interface ReadinessCardProps {
@@ -102,9 +46,55 @@ interface ReadinessCardProps {
   dataQuality?: DataQuality | null;
   actionSuggestion?: string | null;
   doNotOverinterpret?: boolean | null;
+  components?: ReadinessComponent[];
   isLoading?: boolean;
 }
 
+const RING_R = 52;
+const RING_C = 2 * Math.PI * RING_R;
+
+function ScoreRing({ score, tone }: { score: number; tone: Tone }) {
+  return (
+    <div className="relative size-36 shrink-0">
+      <svg className="size-full -rotate-90" viewBox="0 0 120 120" aria-hidden>
+        <circle
+          cx="60"
+          cy="60"
+          r={RING_R}
+          fill="none"
+          strokeWidth="9"
+          className="stroke-muted"
+        />
+        <circle
+          cx="60"
+          cy="60"
+          r={RING_R}
+          fill="none"
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeDasharray={`${(Math.min(100, Math.max(0, score)) / 100) * RING_C} ${RING_C}`}
+          className={cn(
+            "ease-out-quart transition-[stroke-dasharray] duration-700",
+            TONE_TEXT[tone],
+          )}
+          stroke="currentColor"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-4xl font-semibold tracking-tight tabular-nums">
+          {score}
+        </span>
+        <span className="text-muted-foreground text-xs">von 100</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Today's readiness: the score, why, how sure we are, and what feeds it.
+ * The panel itself stays neutral — colour is reserved for the ring, the zone
+ * badge and the component meters, where it carries meaning.
+ */
 export function ReadinessCard({
   score,
   zone,
@@ -113,118 +103,162 @@ export function ReadinessCard({
   dataQuality,
   actionSuggestion,
   doNotOverinterpret,
+  components = [],
   isLoading,
 }: ReadinessCardProps) {
   if (isLoading) {
     return (
-      <div className="bg-card animate-pulse rounded-2xl border p-6">
-        <div className="bg-muted mx-auto h-24 w-24 rounded-full" />
-        <div className="bg-muted mt-4 h-4 w-3/4 rounded" />
-      </div>
+      <section className="panel animate-pulse p-6" aria-busy="true">
+        <div className="flex items-center gap-6">
+          <div className="bg-muted size-36 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-3">
+            <div className="bg-muted h-4 w-32 rounded" />
+            <div className="bg-muted h-5 w-3/4 rounded" />
+            <div className="bg-muted h-4 w-1/2 rounded" />
+          </div>
+        </div>
+      </section>
     );
   }
 
   if (score === null || zone === null) {
     return (
-      <div className="bg-card rounded-2xl border p-6 text-center">
-        <p className="text-muted-foreground">
-          Noch keine Readiness-Daten. Verbinde deinen Garmin, um loszulegen.
+      <section className="panel p-6">
+        <h2 className="font-medium">Noch keine Readiness</h2>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Sobald Schlaf, HRV und Ruhepuls einer Nacht synchronisiert sind, steht
+          hier dein Tageswert. Verbinde Garmin unter Einstellungen, falls noch
+          nicht geschehen.
         </p>
-      </div>
+      </section>
     );
   }
 
   const config = zoneConfig[zone] ?? zoneConfig.moderate!;
   const confidencePct =
     confidence != null ? Math.round(confidence * 100) : null;
+  const dq = dataQuality
+    ? ([
+        ["HRV", dataQuality.hrv],
+        ["Schlaf", dataQuality.sleep],
+        ["Ruhepuls", dataQuality.restingHr],
+        ["Belastung", dataQuality.trainingLoad],
+      ] as const)
+    : [];
 
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-2xl border p-6",
-        config.bg,
-        "ring-1",
-        config.ring,
-      )}
-    >
-      {/* Low data confidence warning */}
-      {doNotOverinterpret && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-400">
-          <span>⚠️</span>
-          <span>Geringe Datensicherheit — Score möglicherweise nicht zuverlässig</span>
-        </div>
-      )}
+    <section className="panel p-5 sm:p-6" aria-labelledby="readiness-title">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
+        <ScoreRing score={score} tone={config.tone} />
 
-      <div className="flex items-center gap-6">
-        {/* Score Circle */}
-        <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
-          <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
-            <circle
-              cx="50"
-              cy="50"
-              r="42"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="6"
-              className="text-muted/30"
-            />
-            <circle
-              cx="50"
-              cy="50"
-              r="42"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="6"
-              strokeDasharray={`${(score / 100) * 264} 264`}
-              strokeLinecap="round"
-              className={config.color}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={cn("text-3xl font-bold", config.color)}>
-              {score}
-            </span>
-            {confidencePct != null && (
-              <span className="text-muted-foreground mt-0.5 text-[9px] whitespace-nowrap tabular-nums">
-                {confidencePct} % Konfidenz
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Info */}
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-sm font-medium tracking-wider uppercase">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="readiness-title" className="text-sm font-medium">
               Readiness
-            </span>
+            </h2>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-xs font-semibold",
-                config.bg,
-                config.color,
+                "rounded-full px-2 py-0.5 text-xs font-medium",
+                TONE_BG[config.tone],
+                TONE_TEXT[config.tone],
               )}
             >
               {config.label}
             </span>
+            {confidencePct != null && (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                · {confidencePct} % Konfidenz
+              </span>
+            )}
           </div>
           {explanation && (
-            <p className="text-foreground/80 mt-2 text-sm leading-relaxed">
+            <p className="mt-2 text-lg leading-snug font-medium text-pretty">
               {explanation}
             </p>
           )}
-          {/* Data quality dots */}
-          {dataQuality && <DataQualityDots dq={dataQuality} />}
+          {dq.length > 0 && (
+            <ul
+              className="mt-3 flex flex-wrap gap-x-3 gap-y-1"
+              aria-label="Datenlage"
+            >
+              {dq.map(([label, status]) => (
+                <li
+                  key={label}
+                  className="text-muted-foreground flex items-center gap-1.5 text-xs"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      TONE_TEXT[DQ[status].tone],
+                      "bg-current",
+                    )}
+                  />
+                  {label}
+                  {status !== "good" && (
+                    <span className={TONE_TEXT[DQ[status].tone]}>
+                      {DQ[status].label}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
-      {/* Action suggestion */}
-      {actionSuggestion && (
-        <div className="mt-4 rounded-xl bg-white/5 px-4 py-3 text-sm">
-          <span className="mr-1">💡</span>
-          <span className="text-foreground/80">{actionSuggestion}</span>
-        </div>
+      {doNotOverinterpret && (
+        <p className="bg-caution/10 text-caution mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          Geringe Datensicherheit — den Wert heute nicht überbewerten.
+        </p>
       )}
-    </div>
+
+      {components.length > 0 && (
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-5 lg:grid-cols-4">
+          {components.map((c) => (
+            <div key={c.label} className="min-w-0">
+              <dt className="text-muted-foreground flex items-baseline justify-between gap-2 text-xs">
+                <span>{c.label}</span>
+                {c.verdict && (
+                  <span className={cn("truncate", c.tone && TONE_TEXT[c.tone])}>
+                    {c.verdict}
+                  </span>
+                )}
+              </dt>
+              <dd className="mt-1">
+                <span className="text-xl font-semibold tabular-nums">
+                  {c.value != null ? Math.round(c.value) : "—"}
+                </span>
+                <div
+                  className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full"
+                  aria-hidden
+                >
+                  <div
+                    className={cn(
+                      "ease-out-quart h-full rounded-full transition-[width] duration-500",
+                      c.tone ? `bg-current ${TONE_TEXT[c.tone]}` : "bg-primary",
+                    )}
+                    style={{
+                      width: `${Math.min(100, Math.max(0, c.value ?? 0))}%`,
+                    }}
+                  />
+                </div>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {actionSuggestion && (
+        <p className="bg-muted/60 mt-5 flex gap-2.5 rounded-lg px-3.5 py-3 text-sm">
+          <Lightbulb
+            className="text-primary mt-0.5 size-4 shrink-0"
+            aria-hidden
+          />
+          <span>{actionSuggestion}</span>
+        </p>
+      )}
+    </section>
   );
 }

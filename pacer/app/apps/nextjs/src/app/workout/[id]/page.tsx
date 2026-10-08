@@ -59,7 +59,7 @@ export default function WorkoutDetailPage() {
         <div className="text-center">
           <p className="text-muted-foreground">Workout nicht gefunden.</p>
           <Link href="/" className="text-primary mt-4 inline-block text-sm">
-            ← Zurück zu Heute
+            Zurück zu Heute
           </Link>
         </div>
       </PageShell>
@@ -82,12 +82,12 @@ export default function WorkoutDetailPage() {
           href="/"
           className="text-muted-foreground text-sm hover:underline"
         >
-          ← Zurück
+          Zurück
         </Link>
 
         {/* Title */}
         <div>
-          <h1 className="pl-12 text-2xl font-bold">{w.title}</h1>
+          <h1 className="page-title">{w.title}</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {sportLabel(w.sportType)} · Zone {w.targetHrZoneLow}
             {w.targetHrZoneLow !== w.targetHrZoneHigh
@@ -100,27 +100,23 @@ export default function WorkoutDetailPage() {
         {/* Why This Today */}
         {w.explanation && (
           <div className="bg-primary/5 border-primary/20 rounded-xl border p-4">
-            <p className="text-primary mb-1 text-xs font-semibold tracking-wider uppercase">
-              Warum heute
-            </p>
+            <p className="text-primary mb-1 text-sm font-medium">Warum heute</p>
             <p className="text-foreground/80 text-sm">{w.explanation}</p>
           </div>
         )}
 
         {/* Workout Structure */}
         <div className="space-y-3">
-          <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-            Workout-Aufbau
-          </h2>
+          <h2 className="text-sm font-medium">Workout-Aufbau</h2>
           {structure.map((block, i) => (
             <div key={i} className="bg-card rounded-xl border p-4">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground text-xs font-semibold uppercase">
+                <span className="text-sm font-medium">
                   {block.phase === "warmup"
-                    ? "🔥 Aufwärmen"
+                    ? "Aufwärmen"
                     : block.phase === "main"
-                      ? "🎯 Hauptteil"
-                      : "❄️ Abkühlen"}
+                      ? "Hauptteil"
+                      : "Abkühlen"}
                 </span>
                 <span className="text-muted-foreground text-xs">
                   {block.durationMinutes} min
@@ -136,9 +132,7 @@ export default function WorkoutDetailPage() {
 
         {/* Target Metrics */}
         <div className="bg-card rounded-xl border p-4">
-          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wider uppercase">
-            Zielwerte
-          </h2>
+          <h2 className="mb-3 text-sm font-medium">Zielwerte</h2>
           <div className="grid-metrics text-sm">
             <div>
               <span className="text-muted-foreground">Dauer</span>
@@ -171,7 +165,7 @@ export default function WorkoutDetailPage() {
         </div>
 
         <Button className="w-full" size="lg">
-          🎯 Workout starten
+          Workout starten
         </Button>
       </div>
     </PageShell>

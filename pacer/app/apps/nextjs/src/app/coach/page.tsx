@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SendHorizontal, Trash2, X } from "lucide-react";
 
 import { cn } from "@acme/ui";
+import { Button } from "@acme/ui/button";
 
-import { IngressLink as Link } from "~/app/_components/ingress-link";
+import { Glyph } from "~/components/glyph";
 import { PageShell } from "~/components/page-shell";
 import { formatTimeInTz, useUserTimezone } from "~/lib/format-date";
 import { useTRPC } from "~/trpc/react";
@@ -25,9 +27,6 @@ interface AgentConfig {
   label: string;
   shortLabel: string; // abbreviated label for mobile tab strip
   icon: string;
-  accent: string; // tailwind text color
-  accentBg: string; // tailwind bg color for buttons
-  accentBorder: string; // tailwind border color
   welcome: string;
   quickActions: readonly { label: string; message: string }[];
 }
@@ -38,9 +37,6 @@ const AGENTS: AgentConfig[] = [
     label: "Sportwissenschaftler",
     shortLabel: "Wissenschaft",
     icon: "🏋️",
-    accent: "text-blue-400",
-    accentBg: "bg-blue-600 hover:bg-blue-500",
-    accentBorder: "border-blue-500",
     welcome:
       "Ich bin dein Sportwissenschaftler. Ich analysiere deine Training Load, Zonenverteilung, ACWR und VO2max-Trends, um deine Leistung zu optimieren. Frag mich einfach alles zu deinem Training.",
     quickActions: [
@@ -71,9 +67,6 @@ const AGENTS: AgentConfig[] = [
     label: "Psychologe",
     shortLabel: "Psyche",
     icon: "🧠",
-    accent: "text-purple-400",
-    accentBg: "bg-purple-600 hover:bg-purple-500",
-    accentBorder: "border-purple-500",
     welcome:
       "Ich bin dein Sportpsychologe. Ich helfe dir bei Motivation, mentaler Widerstandsfähigkeit und Leistungspsychologie. Lass uns an der mentalen Seite deines Trainings arbeiten.",
     quickActions: [
@@ -101,9 +94,6 @@ const AGENTS: AgentConfig[] = [
     label: "Ernährungsberater",
     shortLabel: "Ernährung",
     icon: "🥗",
-    accent: "text-green-400",
-    accentBg: "bg-green-600 hover:bg-green-500",
-    accentBorder: "border-green-500",
     welcome:
       "Ich bin dein Sporternährungsberater. Ich helfe dir bei Ernährungsstrategien, Regenerationsernährung und Flüssigkeitszufuhr passend zu deiner Trainingsbelastung.",
     quickActions: [
@@ -132,9 +122,6 @@ const AGENTS: AgentConfig[] = [
     label: "Erholungscoach",
     shortLabel: "Erholung",
     icon: "💤",
-    accent: "text-teal-400",
-    accentBg: "bg-teal-600 hover:bg-teal-500",
-    accentBorder: "border-teal-500",
     welcome:
       "Ich bin dein Erholungscoach. Ich analysiere Schlaf, HRV, Stress und Body Battery, damit du gesund und verletzungsfrei bleibst.",
     quickActions: [
@@ -160,8 +147,8 @@ const AGENTS: AgentConfig[] = [
   },
 ] as const;
 
-function getAgentConfig(id: AgentType): AgentConfig {
-  return AGENTS.find((a) => a.id === id)!;
+function getAgentConfig(id: unknown): AgentConfig {
+  return AGENTS.find((a) => a.id === id) ?? AGENTS[0]!;
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +204,7 @@ function renderMarkdown(text: string) {
         </li>
       );
 
-    // Empty line → spacer
+    // Empty line spacer
     if (line.trim() === "") return <br key={li} />;
 
     // Normal paragraph
@@ -283,16 +270,17 @@ function ChatBubble({
     >
       <div className={cn("max-w-[85%] space-y-1")}>
         {!isUser && (
-          <span className={cn("text-xs font-medium", agentConfig.accent)}>
-            {agentConfig.icon} {agentConfig.label}
+          <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+            <Glyph emoji={agentConfig.icon} className="size-3.5" />
+            {agentConfig.label}
           </span>
         )}
         <div
           className={cn(
             "rounded-2xl px-4 py-2.5",
             isUser
-              ? "text-primary-foreground bg-indigo-600"
-              : "bg-muted text-foreground",
+              ? "bg-primary text-primary-foreground rounded-br-md"
+              : "bg-card text-foreground rounded-bl-md border",
           )}
         >
           {isUser ? (
@@ -303,7 +291,7 @@ function ChatBubble({
         </div>
         <p
           className={cn(
-            "text-muted-foreground text-[10px]",
+            "text-muted-foreground text-[11px] tabular-nums",
             isUser ? "text-right" : "text-left",
           )}
         >
@@ -481,171 +469,163 @@ export default function CoachPage() {
   }
 
   return (
-    <PageShell density="reading">
-      {/* PageShell's own pt-6 + pb-10 (4rem total) is subtracted here so this
-          chat shell still fills exactly one viewport, matching the fixed
-          header/input behavior it had before the migration. */}
-      <div className="bg-background flex h-[calc(100dvh-4rem)] flex-col">
-        {/* Header */}
-        <header className="border-border bg-card flex items-center justify-between border-b px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              ← Zurück
-            </Link>
-            <div>
-              <h1 className="text-foreground text-base font-semibold">
-                {agentConfig.icon} KI-{agentConfig.label}
-              </h1>
-              <p className="text-muted-foreground text-xs">
-                Basierend auf deinen Garmin-Daten
-              </p>
-            </div>
+    <PageShell density="reading" className="pb-0">
+      {/* One viewport tall: PageShell's top padding (1.5rem) and, below sm,
+          the mobile bar (3.5rem + safe area) are taken off, so the input
+          never sits underneath the navigation. */}
+      <div className="flex h-[calc(100dvh-1.5rem-3.5rem-env(safe-area-inset-bottom))] flex-col sm:h-[calc(100dvh-1.5rem)]">
+        <header className="flex items-start justify-between gap-3 pb-3">
+          <div className="min-w-0">
+            <h1 className="page-title">Coach</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Fragen zu deinen Garmin-Daten — beantwortet aus dem, was
+              synchronisiert ist.
+            </p>
           </div>
           <button
+            type="button"
             onClick={() => setShowClearConfirm(true)}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg px-2 py-1 text-xs transition-colors"
+            disabled={messages.length === 0}
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
           >
-            Löschen
+            <Trash2 className="size-3.5" aria-hidden />
+            Verlauf löschen
           </button>
         </header>
 
-        {/* Agent Selector Tabs */}
-        <div className="border-border bg-card/60 flex [scrollbar-width:thin] gap-1 overflow-x-auto border-b px-3 py-2">
-          {AGENTS.map((agent) => (
-            <button
-              key={agent.id}
-              onClick={() => setActiveAgent(agent.id)}
-              aria-label={agent.label}
-              className={cn(
-                "shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3",
-                activeAgent === agent.id
-                  ? cn(agent.accentBg, "text-primary-foreground")
-                  : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-            >
-              <span aria-hidden="true">{agent.icon}</span>
-              <span className="ml-1 sm:hidden">{agent.shortLabel}</span>
-              <span className="ml-1 hidden sm:inline">{agent.label}</span>
-            </button>
-          ))}
+        <div
+          role="radiogroup"
+          aria-label="Spezialist"
+          className="bg-muted flex [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-lg p-0.5"
+        >
+          {AGENTS.map((agent) => {
+            const active = activeAgent === agent.id;
+            return (
+              <button
+                key={agent.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setActiveAgent(agent.id)}
+                className={cn(
+                  "focus-visible:ring-ring flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                  active
+                    ? "bg-card text-foreground font-medium shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Glyph emoji={agent.icon} />
+                <span className="sm:hidden">{agent.shortLabel}</span>
+                <span className="hidden sm:inline">{agent.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Clear confirmation dialog */}
         {showClearConfirm && (
-          <div className="border-border bg-card/80 border-b px-4 py-3">
-            <p className="text-foreground text-sm">
-              Gesamten Chatverlauf löschen?
-            </p>
-            <div className="mt-2 flex gap-2">
-              <button
+          <div className="bg-concern/10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
+            <p className="text-sm">Gesamten Chatverlauf löschen?</p>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="destructive"
                 onClick={() => clearMutation.mutate()}
                 disabled={clearMutation.isPending}
-                className="text-primary-foreground rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium hover:bg-red-500 disabled:opacity-50"
               >
-                {clearMutation.isPending ? "Wird gelöscht…" : "Ja, löschen"}
-              </button>
-              <button
+                {clearMutation.isPending ? "Wird gelöscht…" : "Löschen"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() => setShowClearConfirm(false)}
-                className="bg-muted text-foreground hover:bg-accent rounded-lg px-3 py-1.5 text-xs"
               >
                 Abbrechen
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
-        {/* Messages */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+        <div
+          ref={scrollRef}
+          className="-mx-1 flex-1 overflow-y-auto px-1 py-4"
+          aria-live="polite"
+        >
           {messages.length === 0 && !history.isLoading ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <p className="text-4xl">{agentConfig.icon}</p>
-              <p className="text-muted-foreground mt-3 max-w-xs text-sm leading-relaxed">
+              <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-2xl">
+                <Glyph emoji={agentConfig.icon} className="size-6" />
+              </span>
+              <p className="text-muted-foreground mt-4 max-w-sm text-sm text-pretty">
                 {agentConfig.welcome}
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {messages.map((msg) => (
                 <ChatBubble
                   key={msg.id}
                   role={msg.role}
                   content={msg.content}
                   createdAt={msg.createdAt}
-                  agentConfig={agentConfig}
+                  agentConfig={getAgentConfig(
+                    (msg.context as { agent?: unknown } | null)?.agent,
+                  )}
                   timezone={timezone}
                 />
               ))}
               {sendMutation.isPending && (
                 <div className="flex justify-start">
-                  <div className="max-w-[85%] space-y-1">
-                    <span
-                      className={cn("text-xs font-medium", agentConfig.accent)}
-                    >
-                      {agentConfig.icon} {agentConfig.label}
-                    </span>
-                    <div className="bg-muted text-foreground flex items-center gap-3 rounded-2xl px-4 py-3 text-sm">
-                      <ThinkingRing
-                        seconds={waitedSeconds}
-                        accent={agentConfig.accent}
-                        label={`${agentConfig.label} denkt nach`}
-                      />
-                      <div>
-                        <p>{agentConfig.label} denkt nach…</p>
-                        {waitedSeconds >= 20 && (
-                          <p className="text-muted-foreground mt-1 text-xs">
-                            Das Modell denkt intern, bevor es antwortet — das
-                            dauert meist 30–90 Sekunden.
-                          </p>
-                        )}
-                      </div>
+                  <div className="bg-card flex max-w-[85%] items-center gap-3 rounded-2xl rounded-bl-md border px-4 py-3 text-sm">
+                    <ThinkingRing
+                      seconds={waitedSeconds}
+                      accent="text-primary"
+                      label={`${agentConfig.label} denkt nach`}
+                    />
+                    <div>
+                      <p>{agentConfig.label} denkt nach…</p>
+                      {waitedSeconds >= 20 && (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Das Modell denkt intern, bevor es antwortet — das
+                          dauert meist 30–90 Sekunden.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
               )}
               {sendError && !sendMutation.isPending && (
-                <div className="flex justify-start">
-                  <div className="max-w-[85%] space-y-1">
-                    <div className="rounded-2xl border border-red-700/50 bg-red-900/40 px-4 py-2.5 text-sm text-red-300">
-                      {sendError}
-                    </div>
-                    <button
-                      onClick={() => setSendError(null)}
-                      className="text-muted-foreground hover:text-foreground text-[10px] transition-colors"
-                    >
-                      Schließen
-                    </button>
-                  </div>
+                <div className="bg-concern/10 text-concern flex items-start justify-between gap-3 rounded-xl px-4 py-2.5 text-sm">
+                  <span>{sendError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSendError(null)}
+                    aria-label="Fehlermeldung schließen"
+                    className="shrink-0"
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
                 </div>
               )}
             </div>
           )}
         </div>
 
-        {/* Quick Actions — always visible above input */}
-        {!history.isLoading && (
-          <div className="border-border flex flex-wrap gap-2 border-t px-4 py-2">
-            {agentConfig.quickActions.map((action) => (
-              <button
-                key={action.label}
-                onClick={() => handleSend(action.message)}
-                disabled={sendMutation.isPending}
-                className={cn(
-                  "max-w-full rounded-full border px-3 py-1.5 text-left text-xs whitespace-normal transition-colors disabled:opacity-50",
-                  agentConfig.accentBorder,
-                  "bg-muted text-foreground hover:bg-accent",
-                )}
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Input Area */}
-        <div className="border-border bg-card border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="space-y-2 border-t pt-3 pb-3">
+          {!history.isLoading && (
+            <div className="flex [scrollbar-width:none] gap-2 overflow-x-auto">
+              {agentConfig.quickActions.map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  onClick={() => handleSend(action.message)}
+                  disabled={sendMutation.isPending}
+                  className="bg-card hover:bg-accent focus-visible:ring-ring shrink-0 rounded-full border px-3 py-1.5 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -658,25 +638,26 @@ export default function CoachPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`${agentConfig.label}: deine Nachricht…`}
+              placeholder={`Frag den ${agentConfig.label} …`}
+              aria-label="Nachricht"
               disabled={sendMutation.isPending}
-              className={cn(
-                "bg-muted text-foreground placeholder:text-muted-foreground flex-1 rounded-xl border px-4 py-2.5 text-sm focus:outline-none disabled:opacity-50",
-                `focus:${agentConfig.accentBorder}`,
-                "border-border",
-              )}
+              maxLength={2000}
+              className="bg-card placeholder:text-muted-foreground focus-visible:ring-ring min-h-11 flex-1 rounded-xl border px-4 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             />
-            <button
+            <Button
               type="submit"
+              className="min-h-11 rounded-xl"
               disabled={!input.trim() || sendMutation.isPending}
-              className={cn(
-                "text-primary-foreground rounded-xl px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-50",
-                agentConfig.accentBg,
-              )}
+              aria-label="Senden"
             >
-              Senden
-            </button>
+              <SendHorizontal aria-hidden />
+              <span className="max-sm:sr-only">Senden</span>
+            </Button>
           </form>
+          <p className="text-muted-foreground text-[11px]">
+            KI-generiert, keine medizinische Beratung. Zahlen, die nicht in
+            deinen Daten stehen, werden markiert.
+          </p>
         </div>
       </div>
     </PageShell>

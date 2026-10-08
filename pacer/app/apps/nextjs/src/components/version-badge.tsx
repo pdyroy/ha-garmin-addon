@@ -23,10 +23,7 @@ export function VersionBadge({
 
   return (
     <span
-      className={cn(
-        "text-muted-foreground text-xs opacity-80",
-        className,
-      )}
+      className={cn("text-muted-foreground text-xs opacity-80", className)}
       title={buildTime ? `Erstellt ${buildTime}` : undefined}
     >
       {label}

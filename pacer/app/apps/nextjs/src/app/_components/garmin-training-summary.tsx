@@ -14,20 +14,20 @@ function readinessZone(score: number | null): {
   className: string;
 } {
   if (score == null) return { label: "—", className: "text-muted-foreground" };
-  if (score >= 80) return { label: "Top", className: "text-emerald-400" };
-  if (score >= 60) return { label: "Gut", className: "text-green-400" };
-  if (score >= 40) return { label: "Mittel", className: "text-yellow-400" };
-  if (score >= 20) return { label: "Niedrig", className: "text-orange-400" };
-  return { label: "Schwach", className: "text-red-400" };
+  if (score >= 80) return { label: "Top", className: "text-good" };
+  if (score >= 60) return { label: "Gut", className: "text-good" };
+  if (score >= 40) return { label: "Mittel", className: "text-caution" };
+  if (score >= 20) return { label: "Niedrig", className: "text-elevated" };
+  return { label: "Schwach", className: "text-concern" };
 }
 
 function trendChip(trend: "rising" | "falling" | "stable" | null): {
   symbol: string;
   className: string;
 } {
-  if (trend === "rising") return { symbol: "▲", className: "text-emerald-400" };
-  if (trend === "falling") return { symbol: "▼", className: "text-red-400" };
-  if (trend === "stable") return { symbol: "▶", className: "text-blue-400" };
+  if (trend === "rising") return { symbol: "▲", className: "text-good" };
+  if (trend === "falling") return { symbol: "▼", className: "text-concern" };
+  if (trend === "stable") return { symbol: "▶", className: "text-info" };
   return { symbol: "—", className: "text-muted-foreground" };
 }
 
@@ -55,8 +55,8 @@ export function GarminTrainingSummary() {
   if (!latest) {
     return (
       <div className="bg-card text-muted-foreground rounded-2xl border p-4 text-sm">
-        Noch keine Garmin-Trainingszusammenfassung — synchronisiere dein
-        Gerät, um Readiness, Erholung und HRV zu befüllen.
+        Noch keine Garmin-Trainingszusammenfassung — synchronisiere dein Gerät,
+        um Readiness, Erholung und HRV zu befüllen.
       </div>
     );
   }
@@ -106,24 +106,20 @@ export function GarminTrainingSummary() {
   return (
     <div className="bg-card space-y-3 rounded-2xl border p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold tracking-wide uppercase">
-          Garmin Native (Firstbeat)
-        </h2>
+        <h2 className="text-sm font-medium">Garmin Native (Firstbeat)</h2>
         <DataFreshness computedAt={summary.data?.computedAt} />
       </div>
       <p className="text-muted-foreground -mt-1 text-xs leading-relaxed">
         Direkt von den Firstbeat-Algorithmen deiner Uhr. Erfordert Forerunner
-        245+, Fenix 6+ oder ein vergleichbares Modell. Den von uns
-        berechneten Readiness-Score, der HRV, Ruhepuls und Schlaf nutzt und
-        mit jedem Gerät funktioniert, findest du auf der Startseite.
+        245+, Fenix 6+ oder ein vergleichbares Modell. Den von uns berechneten
+        Readiness-Score, der HRV, Ruhepuls und Schlaf nutzt und mit jedem Gerät
+        funktioniert, findest du auf der Startseite.
       </p>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {/* Training Readiness */}
         <div className="bg-background/40 rounded-lg p-3">
-          <div className="text-muted-foreground text-[10px] tracking-wide uppercase">
-            Readiness
-          </div>
+          <div className="text-muted-foreground text-xs">Readiness</div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className={cn("text-2xl font-bold", readiness.className)}>
               {latest.garminTrainingReadiness ?? "—"}
@@ -142,9 +138,7 @@ export function GarminTrainingSummary() {
 
         {/* Recovery Time */}
         <div className="bg-background/40 rounded-lg p-3">
-          <div className="text-muted-foreground text-[10px] tracking-wide uppercase">
-            Erholung
-          </div>
+          <div className="text-muted-foreground text-xs">Erholung</div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-2xl font-bold">
               {latest.garminRecoveryHours != null
@@ -162,9 +156,7 @@ export function GarminTrainingSummary() {
 
         {/* Training Status */}
         <div className="bg-background/40 rounded-lg p-3">
-          <div className="text-muted-foreground text-[10px] tracking-wide uppercase">
-            Status
-          </div>
+          <div className="text-muted-foreground text-xs">Status</div>
           <div
             className={cn(
               "mt-1 text-lg leading-snug font-semibold capitalize",
@@ -185,9 +177,7 @@ export function GarminTrainingSummary() {
 
         {/* HRV (weekly avg + trend) */}
         <div className="bg-background/40 rounded-lg p-3">
-          <div className="text-muted-foreground text-[10px] tracking-wide uppercase">
-            HRV (14 T.)
-          </div>
+          <div className="text-muted-foreground text-xs">HRV (14 T.)</div>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-2xl font-bold">
               {summary.data?.hrvAvg ?? "—"}

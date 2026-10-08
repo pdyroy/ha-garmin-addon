@@ -2,33 +2,30 @@
 
 import { cn } from "@acme/ui";
 
-import { useActivePath, useNavSections } from "./app-nav";
+import { useActivePath, useActiveSection } from "./app-nav";
 import { IngressLink as Link } from "./ingress-link";
 
 /**
- * Tab strip for the section the current route belongs to.
- *
- * The sidebar shows seven destinations; the pages inside a section reach each
- * other through this strip. Renders nothing for single-page sections (Heute,
- * Coach) and nothing for routes outside the navigation altogether — activity
- * detail, onboarding, the workout view.
+ * Tab strip for the section the current route belongs to, below lg. From lg
+ * the sidebar lists the section's pages itself, so the strip would only
+ * repeat it. Renders nothing for single-page sections (Heute, Coach) and for
+ * routes outside the navigation — activity detail, onboarding, the workout.
  */
 export function SectionTabs() {
-  const sections = useNavSections();
+  const section = useActiveSection();
   const isActive = useActivePath();
-
-  const section = sections.find((s) => s.items.some((i) => isActive(i.href)));
   if (!section || section.items.length < 2) return null;
 
   return (
-    <div className="-mx-1 mb-6 overflow-x-auto">
+    <div className="-mx-4 mb-6 overflow-x-auto border-b px-4 sm:-mx-6 sm:px-6 lg:hidden">
       <div
         role="tablist"
         aria-label={section.title}
-        className="flex w-max gap-1 px-1"
+        className="flex w-max gap-1"
       >
         {section.items.map((item) => {
           const active = isActive(item.href);
+          const Icon = item.icon;
           return (
             <Link
               key={item.href}
@@ -36,13 +33,13 @@ export function SectionTabs() {
               role="tab"
               aria-selected={active}
               className={cn(
-                "focus-visible:ring-primary flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                "focus-visible:ring-ring -mb-px flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
                 active
-                  ? "bg-primary/10 text-primary font-semibold"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  ? "border-primary text-foreground font-medium"
+                  : "text-muted-foreground hover:text-foreground border-transparent",
               )}
             >
-              <span aria-hidden="true">{item.icon}</span>
+              <Icon className="size-4" aria-hidden />
               {item.label}
             </Link>
           );

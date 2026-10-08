@@ -4,13 +4,7 @@ import * as React from "react";
 import { DesktopIcon, MoonIcon, SunIcon } from "@radix-ui/react-icons";
 import * as z from "zod/v4";
 
-import { Button } from "./button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./dropdown-menu";
+import { cn } from "./index";
 
 const ThemeModeSchema = z.enum(["light", "dark", "auto"]);
 
@@ -85,7 +79,7 @@ export const themeDetectorScript = (function () {
     // left <html> without any theme class, and — because every variant is
     // class-based — rendered light tokens against dark markup. Falling back to
     // the media query keeps the page readable instead.
-    let storedTheme = "auto";
+    let storedTheme: string;
     try {
       storedTheme = localStorage.getItem("theme-mode") ?? "auto";
     } catch {
@@ -94,7 +88,7 @@ export const themeDetectorScript = (function () {
     const validTheme = isValidTheme(storedTheme) ? storedTheme : "auto";
 
     if (validTheme === "auto") {
-      let prefersDark = false;
+      let prefersDark: boolean;
       try {
         prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       } catch {
@@ -167,34 +161,45 @@ export function useTheme() {
   return context;
 }
 
+const THEME_OPTIONS = [
+  { mode: "light", label: "Hell", Icon: SunIcon },
+  { mode: "dark", label: "Dunkel", Icon: MoonIcon },
+  { mode: "auto", label: "System", Icon: DesktopIcon },
+] as const;
+
+/**
+ * Three-way segmented switch. A radio group rather than a dropdown: all three
+ * states are visible at once, and the current one is never hidden behind a
+ * click.
+ */
 export function ThemeToggle() {
-  const { setTheme } = useTheme();
+  const { themeMode, setTheme } = useTheme();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          className="[&>svg]:absolute [&>svg]:size-5 [&>svg]:scale-0"
+    <div
+      role="radiogroup"
+      aria-label="Farbschema"
+      className="bg-muted inline-flex rounded-lg p-0.5"
+    >
+      {THEME_OPTIONS.map(({ mode, label, Icon }) => (
+        <button
+          key={mode}
+          type="button"
+          role="radio"
+          aria-checked={themeMode === mode}
+          aria-label={label}
+          title={label}
+          onClick={() => setTheme(mode)}
+          className={cn(
+            "focus-visible:ring-ring inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none",
+            themeMode === mode
+              ? "bg-card text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          <SunIcon className="light:scale-100! auto:scale-0!" />
-          <MoonIcon className="auto:scale-0! dark:scale-100!" />
-          <DesktopIcon className="auto:scale-100!" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")}>
-          Light
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("dark")}>
-          Dark
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("auto")}>
-          System
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <Icon className="size-3.5" />
+        </button>
+      ))}
+    </div>
   );
 }

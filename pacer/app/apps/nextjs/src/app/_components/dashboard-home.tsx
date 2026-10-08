@@ -1,33 +1,94 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 
-import { VersionBadge } from "~/components/version-badge";
-import { env } from "~/env";
+import type { TargetStrainBand } from "@acme/engine";
+
+import type { ReadinessComponent } from "./readiness-card";
+import type { Tone } from "~/components/tone";
 import {
   formatDateInTz,
   getGreeting,
   useUserTimezone,
 } from "~/lib/format-date";
 import { fmtNum } from "~/lib/format-number";
+import { sportIcon, sportLabel } from "~/lib/sport-labels";
 import { useTRPC } from "~/trpc/react";
 import { AdherenceTrendCard } from "./adherence-trend-card";
-import { BottomNav } from "./bottom-nav";
 import { DailyOutlookCard } from "./daily-outlook-card";
 import { IngressLink as Link } from "./ingress-link";
-import { QuickStats } from "./quick-stats";
 import { ReadinessCard } from "./readiness-card";
 import { getReadinessComponent } from "./readiness-helpers";
 import { TodayRecommendationCard } from "./today-recommendation-card";
 import { WorkoutCard } from "./workout-card";
 
+type DataQualityStatus = "good" | "missing" | "stale";
+
+/**
+ * Readiness components are all 0–100, higher = better. Thresholds follow the
+ * engine's z-score mapping: ≥ upper is a normal-to-good day, below lower is
+ * worth a look.
+ */
+const COMPONENTS: {
+  label: string;
+  top: string;
+  nested: string;
+  bands: [number, number];
+  verdicts: [string, string, string];
+}[] = [
+  {
+    label: "Schlaf",
+    top: "sleepQuantityComponent",
+    nested: "sleepQuantity",
+    bands: [70, 40],
+    verdicts: ["gut", "mittel", "knapp"],
+  },
+  {
+    label: "HRV",
+    top: "hrvComponent",
+    nested: "hrv",
+    bands: [65, 35],
+    verdicts: ["im Normbereich", "leicht unten", "deutlich unten"],
+  },
+  {
+    label: "Belastung",
+    top: "trainingLoadComponent",
+    nested: "trainingLoad",
+    bands: [60, 30],
+    verdicts: ["ausgeglichen", "aufbauend", "hoch"],
+  },
+  {
+    label: "Stress",
+    top: "stressComponent",
+    nested: "stress",
+    bands: [60, 30],
+    verdicts: ["niedrig", "moderat", "hoch"],
+  },
+];
+
+function toComponent(
+  r: Record<string, unknown> | null | undefined,
+  c: (typeof COMPONENTS)[number],
+): ReadinessComponent {
+  const value = getReadinessComponent(r, c.top, c.nested);
+  if (value == null) return { label: c.label, value: null };
+  const [hi, lo] = c.bands;
+  const idx = value >= hi ? 0 : value >= lo ? 1 : 2;
+  const tone: Tone = (["good", "caution", "concern"] as const)[idx];
+  return { label: c.label, value, tone, verdict: c.verdicts[idx] };
+}
+
+function formatDuration(mins: number | null): string {
+  if (mins == null) return "—";
+  if (mins < 60) return `${Math.round(mins)} min`;
+  return `${Math.floor(mins / 60)} h ${String(Math.round(mins % 60)).padStart(2, "0")}`;
+}
+
 export function DashboardHome({ userId }: { userId: string }) {
   const trpc = useTRPC();
   const timezone = useUserTimezone();
-  const greeting = getGreeting(new Date(), timezone);
   const queryClient = useQueryClient();
-  const version = env.NEXT_PUBLIC_APP_VERSION;
-  const buildTime = env.NEXT_PUBLIC_BUILD_TIME;
 
   const readiness = useQuery(trpc.readiness.getToday.queryOptions());
   const workout = useQuery(trpc.workout.getToday.queryOptions());
@@ -43,277 +104,140 @@ export function DashboardHome({ userId }: { userId: string }) {
     }),
   );
 
+  // The readiness payload comes in three shapes (cached row, fresh compute,
+  // Garmin-native factors) — see readiness-helpers.ts.
   const r = readiness.data as Record<string, unknown> | null | undefined;
   const w = workout.data as Record<string, unknown> | null | undefined;
 
-  // Extract readiness component (0-100 scale each).
-  // Cached DB rows use top-level fields (e.g. hrvComponent);
-  // freshly computed results nest under components.xxx; legacy
-  // Garmin-native rows preserve scores only in the factors JSONB.
-  // See readiness-helpers.ts for the lookup priority.
-
-  const sleepRaw = getReadinessComponent(
-    r,
-    "sleepQuantityComponent",
-    "sleepQuantity",
-  );
-  const hrvRaw = getReadinessComponent(r, "hrvComponent", "hrv");
-  const loadRaw = getReadinessComponent(
-    r,
-    "trainingLoadComponent",
-    "trainingLoad",
-  );
-  const stressRaw = getReadinessComponent(r, "stressComponent", "stress");
-
-  const sleepVal = sleepRaw != null ? Math.round(sleepRaw) : null;
-  const hrvVal = hrvRaw != null ? Math.round(hrvRaw) : null;
-  const loadVal = loadRaw != null ? Math.round(loadRaw) : null;
-  const stressVal = stressRaw != null ? Math.round(stressRaw) : null;
-
-  // All components are 0-100. Thresholds based on readiness engine z-score mapping:
-  // 70+ = good recovery, 40-69 = moderate, <40 = concern
-  type ZoneInfo = {
-    zone: "good" | "caution" | "concern";
-    label: string;
-    scale: number;
-  };
-
-  function classifySleep(v: number): ZoneInfo {
-    if (v >= 70) return { zone: "good", label: "Gut", scale: v };
-    if (v >= 40) return { zone: "caution", label: "Mittel", scale: v };
-    return { zone: "concern", label: "Schlecht", scale: v };
-  }
-
-  function classifyHrv(v: number): ZoneInfo {
-    if (v >= 65) return { zone: "good", label: "Optimal", scale: v };
-    if (v >= 35) return { zone: "caution", label: "Moderat", scale: v };
-    return { zone: "concern", label: "Niedrig", scale: v };
-  }
-
-  function classifyLoad(v: number): ZoneInfo {
-    if (v >= 60) return { zone: "good", label: "Ausgeglichen", scale: v };
-    if (v >= 30) return { zone: "caution", label: "Aufbauend", scale: v };
-    return { zone: "concern", label: "Hohe Belastung", scale: v };
-  }
-
-  function classifyStress(v: number): ZoneInfo {
-    // Higher score = less stress = better
-    if (v >= 60) return { zone: "good", label: "Niedrig", scale: v };
-    if (v >= 30) return { zone: "caution", label: "Moderat", scale: v };
-    return { zone: "concern", label: "Hoch", scale: v };
-  }
-
-  const sleepCtx = sleepVal != null ? classifySleep(sleepVal) : null;
-  const hrvCtx = hrvVal != null ? classifyHrv(hrvVal) : null;
-  const loadCtx = loadVal != null ? classifyLoad(loadVal) : null;
-  const stressCtx = stressVal != null ? classifyStress(stressVal) : null;
-
-  const stats = [
-    {
-      label: "Schlaf",
-      value: sleepVal != null ? `${sleepVal}` : null,
-      unit: "/100",
-      icon: "😴",
-      scale: sleepCtx?.scale,
-      zone: sleepCtx?.zone,
-      zoneLabel: sleepCtx?.label,
-    },
-    {
-      label: "HRV",
-      value: hrvVal != null ? `${hrvVal}` : null,
-      unit: "/100",
-      icon: "💓",
-      scale: hrvCtx?.scale,
-      zone: hrvCtx?.zone,
-      zoneLabel: hrvCtx?.label,
-    },
-    {
-      label: "Load",
-      value: loadVal != null ? `${loadVal}` : null,
-      unit: "/100",
-      icon: "🔥",
-      scale: loadCtx?.scale,
-      zone: loadCtx?.zone,
-      zoneLabel: loadCtx?.label,
-    },
-    {
-      label: "Stress",
-      value: stressVal != null ? `${stressVal}` : null,
-      unit: "/100",
-      icon: "🧘",
-      scale: stressCtx?.scale,
-      zone: stressCtx?.zone,
-      zoneLabel: stressCtx?.label,
-    },
-  ];
-
   return (
     <div className="space-y-6">
-      {/* Header (pl-12 clears the fixed mobile hamburger button) */}
-      <div>
-        <h1 className="pl-12 text-2xl font-bold">{greeting}</h1>
-        <p className="text-muted-foreground text-sm">
+      <header>
+        <h1 className="page-title">{getGreeting(new Date(), timezone)}</h1>
+        <p className="text-muted-foreground mt-1 text-sm">
           {formatDateInTz(new Date(), timezone, {
             weekday: "long",
             month: "long",
             day: "numeric",
           })}
         </p>
+      </header>
+
+      {/* The morning question, answered first: how ready, and what to do. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <ReadinessCard
+          score={(r?.score as number | undefined) ?? null}
+          zone={(r?.zone as string | undefined) ?? null}
+          explanation={(r?.explanation as string | undefined) ?? null}
+          confidence={(r?.confidence as number | undefined) ?? null}
+          dataQuality={
+            (r?.dataQuality as
+              | Record<
+                  "hrv" | "sleep" | "restingHr" | "trainingLoad",
+                  DataQualityStatus
+                >
+              | undefined) ?? null
+          }
+          actionSuggestion={(r?.actionSuggestion as string | undefined) ?? null}
+          doNotOverinterpret={
+            (r?.doNotOverinterpret as boolean | undefined) ?? null
+          }
+          components={r ? COMPONENTS.map((c) => toComponent(r, c)) : []}
+          isLoading={readiness.isLoading}
+        />
+        <TodayRecommendationCard userId={userId} />
       </div>
 
-      {/* Readiness — the lede: how ready am I today */}
-      <ReadinessCard
-        score={(r?.score as number) ?? null}
-        zone={(r?.zone as string) ?? null}
-        explanation={(r?.explanation as string) ?? null}
-        confidence={(r?.confidence as number) ?? null}
-        dataQuality={
-          (r?.dataQuality as {
-            hrv: "good" | "missing" | "stale";
-            sleep: "good" | "missing" | "stale";
-            restingHr: "good" | "missing" | "stale";
-            trainingLoad: "good" | "missing" | "stale";
-          }) ?? null
-        }
-        actionSuggestion={(r?.actionSuggestion as string) ?? null}
-        doNotOverinterpret={(r?.doNotOverinterpret as boolean) ?? null}
-        isLoading={readiness.isLoading}
-      />
-
-      {/* Today's Recommendation — what to do about it */}
-      <TodayRecommendationCard userId={userId} />
-
-      {/* Component breakdown */}
-      <QuickStats stats={stats} />
-
-      {/* Supporting panels — evenly weighted, no single card dominant */}
       <div className="grid-panels">
         <DailyOutlookCard
           targetStrain={
-            (r?.targetStrain as import("@acme/engine").TargetStrainBand) ??
-            null
+            (r?.targetStrain as TargetStrainBand | undefined) ?? null
           }
           isLoading={readiness.isLoading}
         />
-
         <WorkoutCard
           id={w?.id as string | undefined}
-          title={(w?.title as string) ?? null}
-          description={(w?.description as string) ?? null}
-          sportType={(w?.sportType as string) ?? null}
-          targetDurationMin={(w?.targetDurationMin as number) ?? null}
-          targetDurationMax={(w?.targetDurationMax as number) ?? null}
-          targetHrZoneLow={(w?.targetHrZoneLow as number) ?? null}
-          targetHrZoneHigh={(w?.targetHrZoneHigh as number) ?? null}
-          explanation={(w?.explanation as string) ?? null}
+          title={(w?.title as string | undefined) ?? null}
+          description={(w?.description as string | undefined) ?? null}
+          sportType={(w?.sportType as string | undefined) ?? null}
+          targetDurationMin={
+            (w?.targetDurationMin as number | undefined) ?? null
+          }
+          targetDurationMax={
+            (w?.targetDurationMax as number | undefined) ?? null
+          }
+          targetHrZoneLow={(w?.targetHrZoneLow as number | undefined) ?? null}
+          targetHrZoneHigh={(w?.targetHrZoneHigh as number | undefined) ?? null}
+          explanation={(w?.explanation as string | undefined) ?? null}
           isLoading={workout.isLoading}
           onAdjust={(direction) => adjustMutation.mutate({ direction })}
         />
-
         <AdherenceTrendCard userId={userId} />
       </div>
 
-      {/* Quick Navigation */}
-      <div className="grid-panels">
-        <Link
-          href="/fitness"
-          className="bg-card hover:bg-accent flex items-center gap-3 rounded-xl border p-4 transition-colors"
-        >
-          <span className="text-2xl">🏃</span>
-          <div>
-            <p className="text-sm font-semibold">Fitness</p>
-            <p className="text-muted-foreground text-xs">
-              VO2max &amp; Wettkampfprognosen
-            </p>
+      <section aria-labelledby="recent-title" className="panel">
+        <div className="flex items-center justify-between px-4 pt-4 pb-2">
+          <h2 id="recent-title" className="text-sm font-medium">
+            Letzte Aktivitäten
+          </h2>
+          <Link
+            href="/activities"
+            className="text-primary inline-flex items-center gap-0.5 text-xs font-medium hover:underline"
+          >
+            Alle <ChevronRight className="size-3.5" aria-hidden />
+          </Link>
+        </div>
+        {recentActivities.isLoading ? (
+          <div className="space-y-2 px-4 pb-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="bg-muted h-12 animate-pulse rounded-lg" />
+            ))}
           </div>
-        </Link>
-        <Link
-          href="/insights"
-          className="bg-card hover:bg-accent flex items-center gap-3 rounded-xl border p-4 transition-colors"
-        >
-          <span className="text-2xl">💡</span>
-          <div>
-            <p className="text-sm font-semibold">Insights</p>
-            <p className="text-muted-foreground text-xs">
-              Tägliche Empfehlungen
-            </p>
-          </div>
-        </Link>
-      </div>
-
-      {/* Recent Activities */}
-      {recentActivities.data && recentActivities.data.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Letzte Aktivitäten</h2>
-            <Link
-              href="/activities"
-              className="text-primary text-xs font-medium"
-            >
-              Alle anzeigen →
-            </Link>
-          </div>
-          <div className="space-y-2">
-            {recentActivities.data.slice(0, 3).map((a) => {
-              const mins = a.durationMinutes;
-              const dur =
-                mins != null
-                  ? mins >= 60
-                    ? `${Math.floor(mins / 60)}h ${Math.round(mins % 60)}m`
-                    : `${Math.round(mins)} min`
-                  : "—";
-              const dist =
-                a.distanceMeters != null && a.distanceMeters > 0
-                  ? `${fmtNum(a.distanceMeters / 1000, 1)} km`
-                  : null;
-              const sport = a.sportType
-                ? a.sportType
-                    .replace(/_/g, " ")
-                    .replace(/\b\w/g, (c: string) => c.toUpperCase())
-                : "Aktivität";
-              const date = formatDateInTz(a.startedAt, timezone, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-              });
+        ) : recentActivities.data && recentActivities.data.length > 0 ? (
+          <ul className="divide-y">
+            {recentActivities.data.slice(0, 4).map((a) => {
+              const Icon = sportIcon(a.sportType);
               return (
-                <Link
-                  key={a.id}
-                  href={`/activities/${a.id}`}
-                  className="bg-card hover:bg-accent flex items-center gap-3 rounded-xl p-3 transition-colors"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{sport}</p>
-                    <p className="text-muted-foreground text-xs">{date}</p>
-                  </div>
-                  <div className="shrink-0 text-right text-sm">
-                    <p className="font-semibold">{dur}</p>
-                    {dist && (
-                      <p className="text-muted-foreground text-xs">{dist}</p>
-                    )}
-                  </div>
-                </Link>
+                <li key={a.id}>
+                  <Link
+                    href={`/activities/${a.id}`}
+                    className="hover:bg-accent/60 flex items-center gap-3 px-4 py-3 transition-colors"
+                  >
+                    <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                      <Icon className="size-[18px]" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {sportLabel(a.sportType)}
+                      </span>
+                      <span className="text-muted-foreground block text-xs">
+                        {formatDateInTz(a.startedAt, timezone, {
+                          weekday: "long",
+                          day: "numeric",
+                          month: "long",
+                        })}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right text-sm tabular-nums">
+                      <span className="block font-medium">
+                        {formatDuration(a.durationMinutes)}
+                      </span>
+                      {a.distanceMeters != null && a.distanceMeters > 0 && (
+                        <span className="text-muted-foreground block text-xs">
+                          {fmtNum(a.distanceMeters / 1000, 1)} km
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                </li>
               );
             })}
-          </div>
-        </section>
-      )}
-
-      {/* Coach FAB */}
-      <Link
-        href="/coach"
-        className="bg-primary text-primary-foreground hover:bg-primary/90 fixed right-4 bottom-20 z-50 flex h-14 w-14 items-center justify-center rounded-full text-2xl shadow-lg transition-colors"
-      >
-        🏋️
-      </Link>
-
-      <VersionBadge
-        version={version}
-        buildTime={buildTime}
-        className="fixed right-4 bottom-4 z-40"
-      />
-
-      <BottomNav />
+          </ul>
+        ) : (
+          <p className="text-muted-foreground px-4 pb-4 text-sm">
+            Noch keine Aktivitäten synchronisiert.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

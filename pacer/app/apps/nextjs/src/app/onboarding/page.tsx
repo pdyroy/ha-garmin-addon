@@ -8,47 +8,53 @@ import { cn } from "@acme/ui";
 import { Button } from "@acme/ui/button";
 import { Input } from "@acme/ui/input";
 import { Label } from "@acme/ui/label";
+import { toast } from "@acme/ui/toast";
 
 import { PageShell } from "~/components/page-shell";
+import { parseDecimal } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
 
 const HEALTH_CONDITIONS = [
-  { id: "asthma", label: "🫁 Asthma", desc: "Belastungsinduziert oder chronisch" },
+  { id: "asthma", label: "Asthma", desc: "Belastungsinduziert oder chronisch" },
   {
     id: "hypertension",
-    label: "❤️‍🩹 Bluthochdruck",
+    label: "Bluthochdruck",
     desc: "Behandelt oder unbehandelt",
   },
-  { id: "diabetes_t1", label: "💉 Diabetes Typ 1", desc: "Insulinpflichtig" },
+  { id: "diabetes_t1", label: "Diabetes Typ 1", desc: "Insulinpflichtig" },
   {
     id: "diabetes_t2",
-    label: "🩺 Diabetes Typ 2",
+    label: "Diabetes Typ 2",
     desc: "Diät- oder medikamentös eingestellt",
   },
   {
     id: "heart_condition",
-    label: "🫀 Herzerkrankung",
+    label: "Herzerkrankung",
     desc: "Herzrhythmusstörungen, Herzgeräusch usw.",
   },
   {
     id: "joint_issues",
-    label: "🦴 Gelenkprobleme",
+    label: "Gelenkprobleme",
     desc: "Arthrose, chronische Schmerzen",
   },
   {
     id: "back_issues",
-    label: "🔙 Rückenprobleme",
+    label: "Rückenprobleme",
     desc: "Bandscheibenvorfall, chronische Schmerzen",
   },
   {
     id: "respiratory",
-    label: "😮‍💨 Atemwegserkrankungen",
+    label: "Atemwegserkrankungen",
     desc: "COPD, Schlafapnoe",
   },
-  { id: "thyroid", label: "🦋 Schilddrüsenerkrankung", desc: "Unter- oder Überfunktion" },
+  {
+    id: "thyroid",
+    label: "Schilddrüsenerkrankung",
+    desc: "Unter- oder Überfunktion",
+  },
   {
     id: "anxiety_depression",
-    label: "🧠 Angst/Depression",
+    label: "Angst/Depression",
     desc: "Beeinflusst die Trainingsmotivation",
   },
 ];
@@ -130,10 +136,10 @@ const GOALS = [
 ];
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const GOAL_LABELS: Record<string, string> = {
-  maintain: "🏃 Fitness erhalten",
-  performance: "🏆 Leistung steigern",
-  body_composition: "💪 Körperzusammensetzung",
-  return_from_injury: "🔄 Wiedereinstieg nach Pause",
+  maintain: "Fitness erhalten",
+  performance: "Leistung steigern",
+  body_composition: "Körperzusammensetzung",
+  return_from_injury: "Wiedereinstieg nach Pause",
 };
 
 export default function OnboardingPage() {
@@ -186,12 +192,18 @@ export default function OnboardingPage() {
   };
 
   const handleFinish = () => {
+    const mass = parseDecimal(massKg);
+    const height = parseDecimal(heightCm);
+    if (Number.isNaN(mass) || Number.isNaN(height)) {
+      toast.error("Gewicht und Größe als Zahl eingeben, z. B. 72,5");
+      return;
+    }
     upsertProfile.mutate({
       userId: "current-user", // will be overridden by server
       age: age ? parseInt(age) : null,
       sex,
-      massKg: massKg ? parseFloat(massKg) : null,
-      heightCm: heightCm ? parseFloat(heightCm) : null,
+      massKg: mass,
+      heightCm: height,
       experienceLevel: "intermediate",
       primarySports: selectedSports,
       goals: selectedSports.map((sport) => ({
@@ -246,7 +258,9 @@ export default function OnboardingPage() {
         <div>
           <Label>Gewicht (kg)</Label>
           <Input
-            type="number"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
             value={massKg}
             onChange={(e) => setMassKg(e.target.value)}
             placeholder="78"
@@ -255,7 +269,9 @@ export default function OnboardingPage() {
         <div>
           <Label>Größe (cm)</Label>
           <Input
-            type="number"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
             value={heightCm}
             onChange={(e) => setHeightCm(e.target.value)}
             placeholder="180"
@@ -327,14 +343,16 @@ export default function OnboardingPage() {
     // Step 2: Availability
     <div key="availability" className="space-y-4">
       <h2 className="text-xl font-bold">Wochenplan</h2>
-      <p className="text-muted-foreground text-sm">An welchen Tagen kannst du trainieren?</p>
+      <p className="text-muted-foreground text-sm">
+        An welchen Tagen kannst du trainieren?
+      </p>
       <div className="flex gap-2">
         {DAYS.map((d) => (
           <button
             key={d}
             onClick={() => toggleDay(d)}
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-full border text-xs font-medium uppercase transition-colors",
+              "flex h-10 w-10 items-center justify-center rounded-full border text-xs font-medium transition-colors",
               weeklyDays.includes(d)
                 ? "border-primary bg-primary text-primary-foreground"
                 : "text-muted-foreground",
@@ -371,8 +389,10 @@ export default function OnboardingPage() {
 
       {/* Health conditions */}
       <div>
-        <Label className="text-sm font-medium">Gesundheitliche Vorerkrankungen?</Label>
-        <div className="mt-2 grid-wide">
+        <Label className="text-sm font-medium">
+          Gesundheitliche Vorerkrankungen?
+        </Label>
+        <div className="grid-wide mt-2">
           {HEALTH_CONDITIONS.map((c) => (
             <button
               key={c.id}
@@ -426,7 +446,7 @@ export default function OnboardingPage() {
                 className={cn(
                   "rounded-full border px-3 py-1.5 text-xs transition-colors",
                   existing
-                    ? "border-amber-500 bg-amber-500/10 font-medium text-amber-700 dark:text-amber-400"
+                    ? "border-caution bg-caution/10 text-caution font-medium"
                     : "text-muted-foreground hover:border-foreground/30",
                 )}
               >
@@ -461,10 +481,10 @@ export default function OnboardingPage() {
                       "rounded-md border px-2 py-0.5 text-xs",
                       injury.severity === sev
                         ? sev === "mild"
-                          ? "border-green-500 bg-green-500/10 text-green-700"
+                          ? "border-good bg-good/10 text-good"
                           : sev === "moderate"
-                            ? "border-amber-500 bg-amber-500/10 text-amber-700"
-                            : "border-red-500 bg-red-500/10 text-red-700"
+                            ? "border-caution bg-caution/10 text-caution"
+                            : "border-concern bg-concern/10 text-concern"
                         : "text-muted-foreground",
                     )}
                   >
@@ -498,19 +518,18 @@ export default function OnboardingPage() {
       </div>
 
       <p className="text-muted-foreground text-xs italic">
-        💡 Alle Gesundheitsinformationen sind optional und werden lokal
+        Alle Gesundheitsinformationen sind optional und werden lokal
         gespeichert. Sie helfen unserer KI, unsichere Empfehlungen zu vermeiden.
       </p>
-      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-        <p className="text-xs text-amber-700 dark:text-amber-400">
-          <strong>⚠️ Medizinischer Hinweis:</strong> Pacer ersetzt keine
+      <div className="border-caution/30 bg-caution/5 rounded-lg border p-3">
+        <p className="text-caution text-xs">
+          <strong>Medizinischer Hinweis:</strong> Pacer ersetzt keine
           professionelle medizinische Beratung, Diagnose oder Behandlung.
           Empfehlungen werden von einer KI erstellt und berücksichtigen
           möglicherweise nicht alle individuellen Faktoren. Konsultiere vor
-          Beginn oder Änderung eines Trainingsprogramms immer eine
-          qualifizierte Ärztin oder einen qualifizierten Arzt, besonders bei
-          bestehenden Vorerkrankungen. Individuelle Ergebnisse können
-          variieren.
+          Beginn oder Änderung eines Trainingsprogramms immer eine qualifizierte
+          Ärztin oder einen qualifizierten Arzt, besonders bei bestehenden
+          Vorerkrankungen. Individuelle Ergebnisse können variieren.
         </p>
       </div>
     </div>,
@@ -519,42 +538,42 @@ export default function OnboardingPage() {
   return (
     <PageShell density="reading">
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center">
-      {/* Progress */}
-      <div className="mb-6 flex gap-1">
-        {steps.map((_, i) => (
-          <div
-            key={i}
-            className={cn(
-              "h-1 flex-1 rounded-full",
-              i <= step ? "bg-primary" : "bg-muted",
-            )}
-          />
-        ))}
-      </div>
+        {/* Progress */}
+        <div className="mb-6 flex gap-1">
+          {steps.map((_, i) => (
+            <div
+              key={i}
+              className={cn(
+                "h-1 flex-1 rounded-full",
+                i <= step ? "bg-primary" : "bg-muted",
+              )}
+            />
+          ))}
+        </div>
 
-      {steps[step]}
+        {steps[step]}
 
-      {/* Navigation */}
-      <div className="mt-8 flex gap-3">
-        {step > 0 && (
-          <Button variant="outline" onClick={() => setStep((s) => s - 1)}>
-            Zurück
-          </Button>
-        )}
-        {step < steps.length - 1 ? (
-          <Button className="flex-1" onClick={() => setStep((s) => s + 1)}>
-            Weiter
-          </Button>
-        ) : (
-          <Button
-            className="flex-1"
-            onClick={handleFinish}
-            disabled={upsertProfile.isPending}
-          >
-            {upsertProfile.isPending ? "Wird gespeichert…" : "Los geht's 🚀"}
-          </Button>
-        )}
-      </div>
+        {/* Navigation */}
+        <div className="mt-8 flex gap-3">
+          {step > 0 && (
+            <Button variant="outline" onClick={() => setStep((s) => s - 1)}>
+              Zurück
+            </Button>
+          )}
+          {step < steps.length - 1 ? (
+            <Button className="flex-1" onClick={() => setStep((s) => s + 1)}>
+              Weiter
+            </Button>
+          ) : (
+            <Button
+              className="flex-1"
+              onClick={handleFinish}
+              disabled={upsertProfile.isPending}
+            >
+              {upsertProfile.isPending ? "Wird gespeichert…" : "Los geht's"}
+            </Button>
+          )}
+        </div>
       </div>
     </PageShell>
   );

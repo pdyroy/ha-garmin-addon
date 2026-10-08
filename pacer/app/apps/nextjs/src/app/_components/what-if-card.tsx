@@ -21,9 +21,9 @@ interface Outcome {
 
 const FLAG_STYLE: Record<Outcome["acwrFlag"], { label: string; cls: string }> =
   {
-    safe: { label: "Unbedenkliche Last", cls: "text-emerald-400" },
-    caution: { label: "Last beobachten", cls: "text-amber-400" },
-    high: { label: "Hohes Risiko", cls: "text-rose-400" },
+    safe: { label: "Unbedenkliche Last", cls: "text-good" },
+    caution: { label: "Last beobachten", cls: "text-caution" },
+    high: { label: "Hohes Risiko", cls: "text-concern" },
   };
 
 function tsbSign(tsb: number): string {
@@ -77,16 +77,14 @@ export function WhatIfCard() {
               data-testid={`whatif-${o.id}`}
               className={cn(
                 "rounded-xl px-3 py-2",
-                isSafest
-                  ? "bg-emerald-500/10 ring-1 ring-emerald-500/30"
-                  : "bg-muted/40",
+                isSafest ? "bg-good/10 ring-good/30 ring-1" : "bg-muted/40",
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">
                   {o.label}
                   {isSafest ? (
-                    <span className="ml-2 text-[10px] font-semibold tracking-wider text-emerald-400 uppercase">
+                    <span className="text-good ml-2 text-xs font-medium">
                       beste Form
                     </span>
                   ) : null}

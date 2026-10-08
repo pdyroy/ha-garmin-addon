@@ -30,7 +30,8 @@ const RULE_LABELS: Record<string, string> = {
     "Erholung nach mehreren harten Tagen in Folge",
   "race-week-protects-taper": "Schutz deines Tapers in der Wettkampfwoche",
   "race-day-rest": "Ruhe am Wettkampftag",
-  "intervention-recent-respects": "Berücksichtigung eines kürzlichen Erholungshinweises",
+  "intervention-recent-respects":
+    "Berücksichtigung eines kürzlichen Erholungshinweises",
   "sleep-debt-blocks-hard": "Zurückhaltung bei Schlafdefizit",
   "plan-honored-when-safe": "Deinem Plan folgen, wenn es sicher ist",
   "weekly-quota-met-suggests-rest": "Ruhe nach Erreichen des Wochenziels",
@@ -71,9 +72,7 @@ export function WhatsWorkingCard() {
         <p className="text-muted-foreground text-sm font-medium">
           Aus deinen Ergebnissen gelernt
         </p>
-        <h2 className="mt-1 text-xl font-semibold">
-          Was bei dir funktioniert
-        </h2>
+        <h2 className="mt-1 text-xl font-semibold">Was bei dir funktioniert</h2>
         <p className="text-muted-foreground mt-1 text-xs">
           Wie sich deine Erholungswerte nach jeder Coaching-Entscheidung
           verändert haben.
@@ -100,9 +99,9 @@ export function WhatsWorkingCard() {
                   className={cn(
                     "shrink-0 text-xs font-semibold tabular-nums",
                     positive
-                      ? "text-emerald-400"
+                      ? "text-good"
                       : negative
-                        ? "text-amber-400"
+                        ? "text-caution"
                         : "text-muted-foreground",
                   )}
                 >
@@ -115,10 +114,10 @@ export function WhatsWorkingCard() {
                   className={cn(
                     "h-full rounded-full",
                     positive
-                      ? "bg-emerald-500/70"
+                      ? "bg-good/70"
                       : negative
-                        ? "bg-amber-500/70"
-                        : "bg-zinc-500/60",
+                        ? "bg-caution/70"
+                        : "bg-muted-foreground/40",
                   )}
                   style={{ width: `${barWidth}%` }}
                 />
@@ -133,8 +132,7 @@ export function WhatsWorkingCard() {
 
       <p className="text-muted-foreground mt-3 text-[11px]">
         Die Werte zeigen, wie sich deine Readiness, HRV und Form in den Tagen
-        nach jeder Entscheidung entwickelt haben — keine medizinische
-        Beratung.
+        nach jeder Entscheidung entwickelt haben — keine medizinische Beratung.
       </p>
     </section>
   );

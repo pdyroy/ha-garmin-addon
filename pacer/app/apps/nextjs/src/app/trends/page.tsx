@@ -15,12 +15,11 @@ import {
 
 import { cn } from "@acme/ui";
 
-import { IngressLink as Link } from "~/app/_components/ingress-link";
+import { Glyph } from "~/components/glyph";
+import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtDelta, fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { PageShell } from "~/components/page-shell";
-import { BottomNav } from "../_components/bottom-nav";
 import { SectionHeader } from "../_components/info-button";
 
 // ---------------------------------------------------------------------------
@@ -38,12 +37,12 @@ const PERIODS: { value: Period; label: string; days: number }[] = [
 ];
 
 const METRIC_COLORS: Record<string, string> = {
-  readiness: "#22c55e",
-  sleep: "#3b82f6",
-  hrv: "#a855f7",
-  strain: "#ef4444",
-  restingHr: "#f59e0b",
-  stress: "#f43f5e",
+  readiness: "var(--good)",
+  sleep: "var(--info)",
+  hrv: "var(--chart-4)",
+  strain: "var(--concern)",
+  restingHr: "var(--caution)",
+  stress: "var(--concern)",
 };
 
 const METRIC_LABELS: Record<string, string> = {
@@ -181,14 +180,14 @@ function directionArrow(d: string | undefined): string {
 }
 
 function directionColor(d: string | undefined): string {
-  if (d === "improving") return "text-green-400";
-  if (d === "declining") return "text-red-400";
+  if (d === "improving") return "text-good";
+  if (d === "declining") return "text-concern";
   return "text-muted-foreground";
 }
 
 function strengthColor(s: string | undefined): string {
-  if (s === "strong") return "border-green-500/60 bg-green-500/10";
-  if (s === "moderate") return "border-yellow-500/60 bg-yellow-500/10";
+  if (s === "strong") return "border-good/60 bg-good/10";
+  if (s === "moderate") return "border-caution/60 bg-caution/10";
   return "border-border bg-muted/50";
 }
 
@@ -381,7 +380,7 @@ export default function TrendsPage() {
   // Drop statistically insignificant correlations (p ≥ 0.05). A pearson r
   // with p = 0.456 is indistinguishable from noise and showing it next to
   // a "strong/moderate/weak" badge implies a relationship that doesn't
-  // exist (issue #138: HRV → Readiness r=-0.22, p=0.456 was being
+  // exist (issue #138: HRV Readiness r=-0.22, p=0.456 was being
   // surfaced with a contradictory negative sign).
   const topCorrelations = (correlations.data ?? [])
     .filter((c) => c.pValue < 0.05)
@@ -390,9 +389,9 @@ export default function TrendsPage() {
   // ---------------------------------------------------------------------------
   return (
     <PageShell density="data">
-      {/* Header (custom: pl-12 clears the fixed mobile hamburger button) */}
+      {/* Header */}
       <div className="mb-8">
-        <h1 className="pl-12 text-2xl font-bold">Trends &amp; Analysen</h1>
+        <h1 className="page-title">Trends &amp; Analysen</h1>
         <p className="text-muted-foreground text-sm">
           Übersicht – {PERIODS.find((x) => x.value === period)?.label ?? period}
           {useSmoothed ? " · 7-Tage gleitender Durchschnitt" : ""}
@@ -400,459 +399,452 @@ export default function TrendsPage() {
       </div>
 
       <div className="space-y-6">
-      {/* Period selector */}
-      <div className="bg-muted flex gap-1 rounded-lg p-0.5">
-        {PERIODS.map((p) => (
-          <button
-            key={p.value}
-            onClick={() => setPeriod(p.value)}
-            className={cn(
-              "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-              period === p.value
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ---- Summary Stats Row ---- */}
-      {summary.isLoading ? (
-        <div className="grid-metrics">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="bg-card animate-pulse rounded-xl border p-4"
+        {/* Period selector */}
+        <div className="bg-muted flex gap-1 rounded-lg p-0.5">
+          {PERIODS.map((p) => (
+            <button
+              key={p.value}
+              onClick={() => setPeriod(p.value)}
+              className={cn(
+                "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                period === p.value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              <div className="bg-muted mx-auto h-8 w-14 rounded" />
-              <div className="bg-muted mx-auto mt-2 h-3 w-20 rounded" />
-            </div>
+              {p.label}
+            </button>
           ))}
         </div>
-      ) : s ? (
-        <div className="grid-metrics">
-          <SummaryCard
-            label="Ø Readiness"
-            value={s.avgReadiness != null ? String(s.avgReadiness) : "—"}
-            trend={trendReadiness.data}
-            color={METRIC_COLORS.readiness!}
-          />
-          <SummaryCard
-            label="Ø Schlaf"
-            value={formatSleep(s.avgSleepMinutes)}
-            trend={trendSleep.data}
-            color={METRIC_COLORS.sleep!}
-          />
-          <SummaryCard
-            label="Ø HRV"
-            value={s.avgHrv != null ? String(s.avgHrv) : "—"}
-            suffix="ms"
-            trend={trendHrv.data}
-            color={METRIC_COLORS.hrv!}
-          />
-          <SummaryCard
-            label="Ø Stress"
-            value={s.avgStress != null ? String(s.avgStress) : "—"}
-            trend={trendStrain.data}
-            color={METRIC_COLORS.strain!}
-          />
-        </div>
-      ) : null}
 
-      {/* ---- Multi-Metric Overlay Chart ---- */}
-      <div className="grid-panels">
-      <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Multi-Metrik-Trend"
-          info="Overlay-Diagramm mehrerer Gesundheitskennzahlen auf einer gemeinsamen Zeitachse. Blende Kennzahlen ein oder aus, um Zusammenhänge zu erkennen — sinkt z. B. der Ruhepuls, wenn sich der Schlaf verbessert? Methode: Tageswerte aus der dailyMetrics-Tabelle mit einstellbarem 7- oder 14-Tage gleitendem Durchschnitt. Normalisiert auf eine gemeinsame Skala zum visuellen Vergleich."
-          className="mb-4"
-        />
-        {chartLoading ? (
-          <div className="bg-muted h-64 animate-pulse rounded-lg" />
-        ) : chartData.length === 0 ? (
-          <p className="text-muted-foreground py-12 text-center text-sm">
-            Noch keine Daten
-          </p>
-        ) : (
-          <ResponsiveContainer width="100%" height={280}>
-            <AreaChart
-              data={chartData}
-              margin={{ top: 5, right: 5, left: -10, bottom: 0 }}
-            >
-              <defs>
-                {CHART_METRICS.map((m) => (
-                  <linearGradient
-                    key={m}
-                    id={`gradient-${m}`}
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="5%"
-                      stopColor={METRIC_COLORS[m]}
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor={METRIC_COLORS[m]}
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                ))}
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis
-                dataKey="label"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                tickLine={false}
-                axisLine={{ stroke: "var(--border)" }}
-                interval="preserveStartEnd"
-              />
-              <YAxis
-                yAxisId="readiness"
-                domain={[0, 100]}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                width={40}
-              />
-              <YAxis
-                yAxisId="sleep"
-                orientation="right"
-                domain={["auto", "auto"]}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                width={35}
-                hide
-              />
-              <YAxis
-                yAxisId="hrv"
-                orientation="right"
-                domain={["auto", "auto"]}
-                tick={false}
-                tickLine={false}
-                axisLine={false}
-                width={0}
-                hide
-              />
-              <YAxis
-                yAxisId="stress"
-                orientation="right"
-                domain={[0, 100]}
-                tick={false}
-                tickLine={false}
-                axisLine={false}
-                width={0}
-                hide
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--popover)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  fontSize: 12,
-                  color: "var(--popover-foreground)",
-                }}
-                labelStyle={{ color: "var(--muted-foreground)" }}
-                formatter={(value: unknown, name: unknown) => {
-                  const v = value as number;
-                  const n = name as string;
-                  if (n === "sleep" && v != null)
-                    return [formatSleep(v), "Schlaf"];
-                  if (n === "hrv" && v != null)
-                    return [`${Math.round(v)} ms`, "HRV"];
-                  if (n === "readiness" && v != null)
-                    return [`${Math.round(v)}`, "Readiness"];
-                  if (n === "stress" && v != null)
-                    return [`${Math.round(v)}`, "Stress"];
-                  return [`${v}`, METRIC_LABELS[n] ?? n];
-                }}
-              />
-              <Legend
-                wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
-                formatter={(value: string) => METRIC_LABELS[value] ?? value}
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="readiness"
-                type="monotone"
-                dataKey="readiness"
-                stroke={METRIC_COLORS.readiness}
-                fill={`url(#gradient-readiness)`}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="sleep"
-                type="monotone"
-                dataKey="sleep"
-                stroke={METRIC_COLORS.sleep}
-                fill={`url(#gradient-sleep)`}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="hrv"
-                type="monotone"
-                dataKey="hrv"
-                stroke={METRIC_COLORS.hrv}
-                fill={`url(#gradient-hrv)`}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="stress"
-                type="monotone"
-                dataKey="stress"
-                stroke={METRIC_COLORS.stress}
-                fill={`url(#gradient-stress)`}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-      </div>
-
-      {/* ---- Trend Analysis Cards ---- */}
-      <div>
-        <SectionHeader
-          title="Trend-Analyse"
-          info="Statistische Richtung und Stärke der Veränderung je Kennzahl. Methode: Lineare Regression (y = mx + b) über den gewählten Zeitraum. R² gibt die Zuverlässigkeit des Trends an. Pfeile zeigen die Richtung, der Prozentwert die Stärke. Längere Zeiträume liefern zuverlässigere Trends. Quelle: Standardmäßige statistische Regressionsanalyse."
-          className="mb-3"
-        />
-        <div className="grid-metrics">
-          {trendItems.map(({ key, query }) => {
-            const t = query.data as {
-              direction: string;
-              rateOfChange: number;
-              percentChange: number;
-              significance: string;
-            } | null;
-
-            return (
-              <div key={key} className="bg-card rounded-xl border p-4">
-                <div className="mb-1 flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: METRIC_COLORS[key] }}
-                  />
-                  <span className="text-sm font-medium">
-                    {METRIC_LABELS[key]}
-                  </span>
-                </div>
-                {query.isLoading ? (
-                  <div className="bg-muted mt-2 h-6 w-20 animate-pulse rounded" />
-                ) : t ? (
-                  <>
-                    <p
-                      className={cn(
-                        "text-xl font-bold",
-                        directionColor(t.direction),
-                      )}
-                    >
-                      {directionArrow(t.direction)}{" "}
-                      {fmtDelta(t.rateOfChange, 1)}/Wo.
-                    </p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {fmtNum(Math.abs(t.percentChange), 1)} % Veränderung ·{" "}
-                      <span
-                        className={cn(
-                          t.significance === "high"
-                            ? "text-green-400"
-                            : t.significance === "medium"
-                              ? "text-yellow-400"
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        {SIGNIFICANCE_LABELS[t.significance] ??
-                          t.significance}{" "}
-                        Signifikanz
-                      </span>
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    Nicht genug Daten
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ---- Notable Changes ---- */}
-      <div>
-        <SectionHeader
-          title="Auffällige Veränderungen"
-          info="Hebt signifikante Veränderungen hervor, die über die normale Schwankung hinausgehen. Methode: Z-Score-Analyse — markiert Werte, bei denen |z| > 2 Standardabweichungen von deiner persönlichen 30-Tage-Baseline liegt. Kein Tagesrauschen, sondern statistisch bedeutsame Verschiebungen. Quelle: Buchheit M (2014), individuelles Z-Score-Monitoring."
-          className="mb-3"
-        />
-        {notableChanges.isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
+        {/* ---- Summary Stats Row ---- */}
+        {summary.isLoading ? (
+          <div className="grid-metrics">
+            {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="bg-card h-14 animate-pulse rounded-xl border"
-              />
+                className="bg-card animate-pulse rounded-xl border p-4"
+              >
+                <div className="bg-muted mx-auto h-8 w-14 rounded" />
+                <div className="bg-muted mx-auto mt-2 h-3 w-20 rounded" />
+              </div>
             ))}
           </div>
-        ) : (notableChanges.data ?? []).length === 0 ? (
-          <div className="bg-card rounded-xl border p-4">
-            <p className="text-muted-foreground text-sm">
-              In diesem Zeitraum wurden keine signifikanten Verschiebungen
-              festgestellt.
-            </p>
+        ) : s ? (
+          <div className="grid-metrics">
+            <SummaryCard
+              label="Ø Readiness"
+              value={s.avgReadiness != null ? String(s.avgReadiness) : "—"}
+              trend={trendReadiness.data}
+              color={METRIC_COLORS.readiness!}
+            />
+            <SummaryCard
+              label="Ø Schlaf"
+              value={formatSleep(s.avgSleepMinutes)}
+              trend={trendSleep.data}
+              color={METRIC_COLORS.sleep!}
+            />
+            <SummaryCard
+              label="Ø HRV"
+              value={s.avgHrv != null ? String(s.avgHrv) : "—"}
+              suffix="ms"
+              trend={trendHrv.data}
+              color={METRIC_COLORS.hrv!}
+            />
+            <SummaryCard
+              label="Ø Stress"
+              value={s.avgStress != null ? String(s.avgStress) : "—"}
+              trend={trendStrain.data}
+              color={METRIC_COLORS.strain!}
+            />
           </div>
-        ) : (
-          <div className="space-y-2">
-            {(
-              notableChanges.data as {
-                date: string;
-                change: number;
-                description: string;
-              }[]
-            ).map((nc, i) => {
-              const category = splitCategory(nc.description);
-              return (
-                <div
-                  key={i}
-                  className="bg-card flex items-start gap-3 rounded-xl border p-3"
+        ) : null}
+
+        {/* ---- Multi-Metric Overlay Chart ---- */}
+        <div className="grid-panels">
+          <div className="bg-card rounded-2xl border p-4">
+            <SectionHeader
+              title="Multi-Metrik-Trend"
+              info="Overlay-Diagramm mehrerer Gesundheitskennzahlen auf einer gemeinsamen Zeitachse. Blende Kennzahlen ein oder aus, um Zusammenhänge zu erkennen — sinkt z. B. der Ruhepuls, wenn sich der Schlaf verbessert? Methode: Tageswerte aus der dailyMetrics-Tabelle mit einstellbarem 7- oder 14-Tage gleitendem Durchschnitt. Normalisiert auf eine gemeinsame Skala zum visuellen Vergleich."
+              className="mb-4"
+            />
+            {chartLoading ? (
+              <div className="bg-muted h-64 animate-pulse rounded-lg" />
+            ) : chartData.length === 0 ? (
+              <p className="text-muted-foreground py-12 text-center text-sm">
+                Noch keine Daten
+              </p>
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <AreaChart
+                  data={chartData}
+                  margin={{ top: 5, right: 5, left: -10, bottom: 0 }}
                 >
-                  <div className="text-muted-foreground mt-0.5 w-16 shrink-0 text-xs font-medium">
-                    <div>
-                      {isToday(nc.date)
-                        ? "Heute"
-                        : formatDate(nc.date, timezone)}
-                    </div>
-                    <div className="text-[10px] font-normal">
-                      im Wochenvergleich
-                    </div>
+                  <defs>
+                    {CHART_METRICS.map((m) => (
+                      <linearGradient
+                        key={m}
+                        id={`gradient-${m}`}
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="5%"
+                          stopColor={METRIC_COLORS[m]}
+                          stopOpacity={0.3}
+                        />
+                        <stop
+                          offset="95%"
+                          stopColor={METRIC_COLORS[m]}
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
+                    ))}
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={{ stroke: "var(--border)" }}
+                    interval="preserveStartEnd"
+                  />
+                  <YAxis
+                    yAxisId="readiness"
+                    domain={[0, 100]}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    width={40}
+                  />
+                  <YAxis
+                    yAxisId="sleep"
+                    orientation="right"
+                    domain={["auto", "auto"]}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    width={35}
+                    hide
+                  />
+                  <YAxis
+                    yAxisId="hrv"
+                    orientation="right"
+                    domain={["auto", "auto"]}
+                    tick={false}
+                    tickLine={false}
+                    axisLine={false}
+                    width={0}
+                    hide
+                  />
+                  <YAxis
+                    yAxisId="stress"
+                    orientation="right"
+                    domain={[0, 100]}
+                    tick={false}
+                    tickLine={false}
+                    axisLine={false}
+                    width={0}
+                    hide
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: "var(--popover-foreground)",
+                    }}
+                    labelStyle={{ color: "var(--muted-foreground)" }}
+                    formatter={(value: unknown, name: unknown) => {
+                      const v = value as number;
+                      const n = name as string;
+                      if (n === "sleep" && v != null)
+                        return [formatSleep(v), "Schlaf"];
+                      if (n === "hrv" && v != null)
+                        return [`${Math.round(v)} ms`, "HRV"];
+                      if (n === "readiness" && v != null)
+                        return [`${Math.round(v)}`, "Readiness"];
+                      if (n === "stress" && v != null)
+                        return [`${Math.round(v)}`, "Stress"];
+                      return [`${v}`, METRIC_LABELS[n] ?? n];
+                    }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
+                    formatter={(value: string) => METRIC_LABELS[value] ?? value}
+                  />
+                  <Area
+                    isAnimationActive={false}
+                    yAxisId="readiness"
+                    type="monotone"
+                    dataKey="readiness"
+                    stroke={METRIC_COLORS.readiness}
+                    fill={`url(#gradient-readiness)`}
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Area
+                    isAnimationActive={false}
+                    yAxisId="sleep"
+                    type="monotone"
+                    dataKey="sleep"
+                    stroke={METRIC_COLORS.sleep}
+                    fill={`url(#gradient-sleep)`}
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Area
+                    isAnimationActive={false}
+                    yAxisId="hrv"
+                    type="monotone"
+                    dataKey="hrv"
+                    stroke={METRIC_COLORS.hrv}
+                    fill={`url(#gradient-hrv)`}
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Area
+                    isAnimationActive={false}
+                    yAxisId="stress"
+                    type="monotone"
+                    dataKey="stress"
+                    stroke={METRIC_COLORS.stress}
+                    fill={`url(#gradient-stress)`}
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* ---- Trend Analysis Cards ---- */}
+        <div>
+          <SectionHeader
+            title="Trend-Analyse"
+            info="Statistische Richtung und Stärke der Veränderung je Kennzahl. Methode: Lineare Regression (y = mx + b) über den gewählten Zeitraum. R² gibt die Zuverlässigkeit des Trends an. Pfeile zeigen die Richtung, der Prozentwert die Stärke. Längere Zeiträume liefern zuverlässigere Trends. Quelle: Standardmäßige statistische Regressionsanalyse."
+            className="mb-3"
+          />
+          <div className="grid-metrics">
+            {trendItems.map(({ key, query }) => {
+              const t = query.data as {
+                direction: string;
+                rateOfChange: number;
+                percentChange: number;
+                significance: string;
+              } | null;
+
+              return (
+                <div key={key} className="bg-card rounded-xl border p-4">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: METRIC_COLORS[key] }}
+                    />
+                    <span className="text-sm font-medium">
+                      {METRIC_LABELS[key]}
+                    </span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {category && (
-                        <span
-                          className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[11px]"
-                          title={`Kategorie: ${category.label}`}
-                          aria-label={`Kategorie: ${category.label}`}
-                        >
-                          <span aria-hidden="true">{category.emoji}</span>{" "}
-                          {category.label}
-                        </span>
-                      )}
-                      <p className="text-sm">
-                        {category ? category.text : nc.description}
+                  {query.isLoading ? (
+                    <div className="bg-muted mt-2 h-6 w-20 animate-pulse rounded" />
+                  ) : t ? (
+                    <>
+                      <p
+                        className={cn(
+                          "text-xl font-bold",
+                          directionColor(t.direction),
+                        )}
+                      >
+                        {directionArrow(t.direction)}{" "}
+                        {fmtDelta(t.rateOfChange, 1)}/Wo.
                       </p>
-                    </div>
-                    <p
-                      className={cn(
-                        "text-xs font-medium",
-                        nc.change > 0 ? "text-green-400" : "text-red-400",
-                      )}
-                      title="Prozentuale Veränderung im Wochenvergleich (aktueller 7-Tage-Schnitt gegenüber vorherigem 7-Tage-Schnitt)."
-                    >
-                      {fmtDelta(nc.change, 1)} % ggü. Vorwoche
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {fmtNum(Math.abs(t.percentChange), 1)} % Veränderung ·{" "}
+                        <span
+                          className={cn(
+                            t.significance === "high"
+                              ? "text-good"
+                              : t.significance === "medium"
+                                ? "text-caution"
+                                : "text-muted-foreground",
+                          )}
+                        >
+                          {SIGNIFICANCE_LABELS[t.significance] ??
+                            t.significance}{" "}
+                          Signifikanz
+                        </span>
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground mt-2 text-xs">
+                      Nicht genug Daten
                     </p>
-                  </div>
+                  )}
                 </div>
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* ---- Correlation Insights ---- */}
-      {days >= 28 && (
+        {/* ---- Notable Changes ---- */}
         <div>
           <SectionHeader
-            title="Korrelations-Insights"
-            info="Zeigt, welche Kennzahlen sich gleichläufig (positives r) oder gegenläufig (negatives r) entwickeln. Methode: Pearson-Korrelationskoeffizient zwischen Kennzahlenpaaren über den gewählten Zeitraum. Starke Korrelationen (|r| > 0,5) deuten auf bedeutsame Zusammenhänge hin. Korrelation ≠ Kausalität, aber konsistente Muster liefern nützliche Hinweise. Quelle: Cohen J (1988), Statistical Power Analysis."
+            title="Auffällige Veränderungen"
+            info="Hebt signifikante Veränderungen hervor, die über die normale Schwankung hinausgehen. Methode: Z-Score-Analyse — markiert Werte, bei denen |z| > 2 Standardabweichungen von deiner persönlichen 30-Tage-Baseline liegt. Kein Tagesrauschen, sondern statistisch bedeutsame Verschiebungen. Quelle: Buchheit M (2014), individuelles Z-Score-Monitoring."
             className="mb-3"
           />
-          {correlations.isLoading ? (
-            <div className="grid-wide">
-              {[1, 2, 3, 4].map((i) => (
+          {notableChanges.isLoading ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="bg-card h-20 animate-pulse rounded-xl border"
+                  className="bg-card h-14 animate-pulse rounded-xl border"
                 />
               ))}
             </div>
-          ) : topCorrelations.length === 0 ? (
+          ) : (notableChanges.data ?? []).length === 0 ? (
             <div className="bg-card rounded-xl border p-4">
               <p className="text-muted-foreground text-sm">
-                Noch keine statistisch signifikanten Korrelationen (p &lt;
-                0,05). Mit mehr Daten werden sich Zusammenhänge zeigen, sobald
-                sich Muster abzeichnen.
+                In diesem Zeitraum wurden keine signifikanten Verschiebungen
+                festgestellt.
               </p>
             </div>
           ) : (
-            <div className="grid-wide">
-              {topCorrelations.map((c, i) => (
-                <div
-                  key={i}
-                  className={cn(
-                    "rounded-xl border p-4",
-                    strengthColor(c.strength),
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium">
-                      {prettyMetric(c.metricA)} → {prettyMetric(c.metricB)}
-                    </p>
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-xs font-medium",
-                        c.strength === "strong"
-                          ? "bg-green-500/20 text-green-400"
-                          : c.strength === "moderate"
-                            ? "bg-yellow-500/20 text-yellow-400"
-                            : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {STRENGTH_LABELS[c.strength] ?? c.strength}
-                    </span>
+            <div className="space-y-2">
+              {(
+                notableChanges.data as {
+                  date: string;
+                  change: number;
+                  description: string;
+                }[]
+              ).map((nc, i) => {
+                const category = splitCategory(nc.description);
+                return (
+                  <div
+                    key={i}
+                    className="bg-card flex items-start gap-3 rounded-xl border p-3"
+                  >
+                    <div className="text-muted-foreground mt-0.5 w-16 shrink-0 text-xs font-medium">
+                      <div>
+                        {isToday(nc.date)
+                          ? "Heute"
+                          : formatDate(nc.date, timezone)}
+                      </div>
+                      <div className="text-[10px] font-normal">
+                        im Wochenvergleich
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {category && (
+                          <span
+                            className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[11px]"
+                            title={`Kategorie: ${category.label}`}
+                            aria-label={`Kategorie: ${category.label}`}
+                          >
+                            <span aria-hidden="true">
+                              <Glyph emoji={category.emoji} />
+                            </span>{" "}
+                            {category.label}
+                          </span>
+                        )}
+                        <p className="text-sm">
+                          {category ? category.text : nc.description}
+                        </p>
+                      </div>
+                      <p
+                        className={cn(
+                          "text-xs font-medium",
+                          nc.change > 0 ? "text-good" : "text-concern",
+                        )}
+                        title="Prozentuale Veränderung im Wochenvergleich (aktueller 7-Tage-Schnitt gegenüber vorherigem 7-Tage-Schnitt)."
+                      >
+                        {fmtDelta(nc.change, 1)} % ggü. Vorwoche
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    r = {fmtNum(c.rValue, 2)} ·{" "}
-                    {CORRELATION_DIRECTION_LABELS[c.direction] ?? c.direction}{" "}
-                    · n={c.sampleSize}
-                  </p>
-                  {c.insight && (
-                    <p className="text-foreground mt-1 text-xs">
-                      {c.insight}
-                    </p>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
-      )}
 
-      {/* ---- Bottom nav link ---- */}
-      <div className="pt-2 text-center">
-        <Link href="/" className="text-primary text-sm hover:underline">
-          ← Zurück zur Startseite
-        </Link>
-      </div>
-
-      <BottomNav />
+        {/* ---- Correlation Insights ---- */}
+        {days >= 28 && (
+          <div>
+            <SectionHeader
+              title="Korrelations-Insights"
+              info="Zeigt, welche Kennzahlen sich gleichläufig (positives r) oder gegenläufig (negatives r) entwickeln. Methode: Pearson-Korrelationskoeffizient zwischen Kennzahlenpaaren über den gewählten Zeitraum. Starke Korrelationen (|r| > 0,5) deuten auf bedeutsame Zusammenhänge hin. Korrelation ≠ Kausalität, aber konsistente Muster liefern nützliche Hinweise. Quelle: Cohen J (1988), Statistical Power Analysis."
+              className="mb-3"
+            />
+            {correlations.isLoading ? (
+              <div className="grid-wide">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-card h-20 animate-pulse rounded-xl border"
+                  />
+                ))}
+              </div>
+            ) : topCorrelations.length === 0 ? (
+              <div className="bg-card rounded-xl border p-4">
+                <p className="text-muted-foreground text-sm">
+                  Noch keine statistisch signifikanten Korrelationen (p &lt;
+                  0,05). Mit mehr Daten werden sich Zusammenhänge zeigen, sobald
+                  sich Muster abzeichnen.
+                </p>
+              </div>
+            ) : (
+              <div className="grid-wide">
+                {topCorrelations.map((c, i) => (
+                  <div
+                    key={i}
+                    className={cn(
+                      "rounded-xl border p-4",
+                      strengthColor(c.strength),
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">
+                        {prettyMetric(c.metricA)} {prettyMetric(c.metricB)}
+                      </p>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-xs font-medium",
+                          c.strength === "strong"
+                            ? "bg-good/20 text-good"
+                            : c.strength === "moderate"
+                              ? "bg-caution/20 text-caution"
+                              : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {STRENGTH_LABELS[c.strength] ?? c.strength}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      r = {fmtNum(c.rValue, 2)} ·{" "}
+                      {CORRELATION_DIRECTION_LABELS[c.direction] ?? c.direction}{" "}
+                      · n={c.sampleSize}
+                    </p>
+                    {c.insight && (
+                      <p className="text-foreground mt-1 text-xs">
+                        {c.insight}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </PageShell>
   );

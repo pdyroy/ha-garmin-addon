@@ -17,7 +17,7 @@ export function IngressLink({
 
   // Inside HA ingress, use plain <a> for full page navigation.
   // Next.js client-side routing can't resolve ingress-prefixed paths
-  // (e.g. /api/hassio_ingress/<token>/) against the app's route tree → 404.
+  // (e.g. /api/hassio_ingress/<token>/) against the app's route tree 404.
   if (basePath) {
     return (
       <a

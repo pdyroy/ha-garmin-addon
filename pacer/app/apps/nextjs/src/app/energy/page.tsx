@@ -23,7 +23,6 @@ import {
 } from "~/lib/format-date";
 import { sportLabel } from "~/lib/sport-labels";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 import { SectionHeader } from "../_components/info-button";
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -143,7 +142,7 @@ export default function EnergyPage() {
                             [...chartData].reverse().find((p) => p.ts <= b.to)
                               ?.label ?? undefined
                           }
-                          fill="#f97316"
+                          fill="var(--elevated)"
                           fillOpacity={0.15}
                           label={{ value: b.label, fontSize: 10 }}
                         />
@@ -151,8 +150,8 @@ export default function EnergyPage() {
                       <Area
                         type="monotone"
                         dataKey="value"
-                        stroke="#22c55e"
-                        fill="#22c55e"
+                        stroke="var(--good)"
+                        fill="var(--good)"
                         fillOpacity={0.2}
                       />
                     </AreaChart>
@@ -181,7 +180,6 @@ export default function EnergyPage() {
           )}
         </div>
       </PageShell>
-      <BottomNav />
     </>
   );
 }
@@ -199,14 +197,12 @@ function Stat({
 }) {
   return (
     <div className="bg-card rounded-xl border p-4">
-      <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-        {label}
-      </p>
+      <p className="text-sm font-medium">{label}</p>
       <p
         className={cn(
           "mt-1 text-2xl font-bold",
-          tone === "good" && "text-green-400",
-          tone === "bad" && "text-red-400",
+          tone === "good" && "text-good",
+          tone === "bad" && "text-concern",
           muted && "text-muted-foreground",
         )}
       >
@@ -249,7 +245,7 @@ function SegmentList({
               <span
                 className={cn(
                   "w-14 text-right font-semibold tabular-nums",
-                  tone === "good" ? "text-green-400" : "text-red-400",
+                  tone === "good" ? "text-good" : "text-concern",
                 )}
               >
                 {s.delta > 0 ? "+" : ""}

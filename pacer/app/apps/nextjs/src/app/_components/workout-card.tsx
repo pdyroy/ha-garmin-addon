@@ -1,8 +1,10 @@
 "use client";
 
-import { cn } from "@acme/ui";
+import { ChevronRight, HeartPulse, Minus, Plus, Timer } from "lucide-react";
+
 import { Button } from "@acme/ui/button";
 
+import { sportIcon } from "~/lib/sport-labels";
 import { IngressLink as Link } from "./ingress-link";
 
 interface WorkoutCardProps {
@@ -19,18 +21,9 @@ interface WorkoutCardProps {
   onAdjust?: (direction: "harder" | "easier") => void;
 }
 
-const sportEmoji: Record<string, string> = {
-  running: "🏃",
-  cycling: "🚴",
-  strength: "💪",
-  swimming: "🏊",
-  rest: "😴",
-};
-
 export function WorkoutCard({
   id,
   title,
-  description,
   sportType,
   targetDurationMin,
   targetDurationMax,
@@ -42,56 +35,59 @@ export function WorkoutCard({
 }: WorkoutCardProps) {
   if (isLoading) {
     return (
-      <div className="bg-card animate-pulse rounded-2xl border p-6">
-        <div className="bg-muted h-6 w-1/2 rounded" />
+      <div className="panel animate-pulse p-5">
+        <div className="bg-muted h-4 w-1/3 rounded" />
+        <div className="bg-muted mt-3 h-6 w-1/2 rounded" />
         <div className="bg-muted mt-3 h-4 w-3/4 rounded" />
-        <div className="bg-muted mt-3 h-4 w-1/2 rounded" />
       </div>
     );
   }
 
   if (!title) {
     return (
-      <div className="bg-card rounded-2xl border p-6 text-center">
-        <p className="text-muted-foreground">Heute ist kein Workout geplant.</p>
-      </div>
+      <section className="panel p-5">
+        <h2 className="text-sm font-medium">Heutiges Workout</h2>
+        <p className="text-muted-foreground mt-2 text-sm">
+          Für heute ist nichts geplant. Die Empfehlung oben gilt trotzdem.
+        </p>
+      </section>
     );
   }
 
-  const emoji = sportEmoji[sportType ?? ""] ?? "🎯";
   const isRest = sportType === "rest";
+  const Icon = sportIcon(sportType);
 
   return (
-    <div className="bg-card space-y-4 rounded-2xl border p-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-muted-foreground mb-1 text-xs font-medium tracking-wider uppercase">
-            Heutiges Workout
-          </p>
-          <h3 className="text-lg font-semibold">
-            {emoji} {title}
-          </h3>
-        </div>
+    <section className="panel flex flex-col p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">Heutiges Workout</h2>
         {id && !isRest && (
           <Link
             href={`/workout/${id}`}
-            className="text-primary text-sm font-medium hover:underline"
+            className="text-primary inline-flex items-center gap-0.5 text-xs font-medium hover:underline"
           >
-            Details ansehen →
+            Ablauf <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         )}
       </div>
 
+      <p className="mt-3 flex items-center gap-2 text-lg font-semibold">
+        <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden />
+        {title}
+      </p>
+
       {!isRest && (
-        <div className="text-muted-foreground flex gap-4 text-sm">
+        <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {targetDurationMin != null && targetDurationMax != null && (
-            <span>
-              ⏱ {targetDurationMin}–{targetDurationMax} min
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <Timer className="size-4" aria-hidden />
+              {targetDurationMin}–{targetDurationMax} min
             </span>
           )}
           {targetHrZoneLow != null && targetHrZoneHigh != null && (
-            <span>
-              ❤️ Zone {targetHrZoneLow}
+            <span className="inline-flex items-center gap-1.5">
+              <HeartPulse className="size-4" aria-hidden />
+              Zone {targetHrZoneLow}
               {targetHrZoneLow !== targetHrZoneHigh
                 ? `–${targetHrZoneHigh}`
                 : ""}
@@ -101,27 +97,29 @@ export function WorkoutCard({
       )}
 
       {explanation && (
-        <p className="text-foreground/70 text-sm">{explanation}</p>
+        <p className="text-muted-foreground mt-3 text-sm text-pretty">
+          {explanation}
+        </p>
       )}
 
       {!isRest && onAdjust && (
-        <div className="flex gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap gap-2 pt-4">
           <Button
             variant="outline"
             size="sm"
             onClick={() => onAdjust("easier")}
           >
-            😴 Zu müde
+            <Minus aria-hidden /> Leichter
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => onAdjust("harder")}
           >
-            💪 Fühle mich frisch
+            <Plus aria-hidden /> Härter
           </Button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { cn } from "@acme/ui";
-import { ThemeProvider, ThemeToggle } from "@acme/ui/theme";
+import { ThemeProvider } from "@acme/ui/theme";
 import { Toaster } from "@acme/ui/toast";
 
 import { AppNav } from "~/app/_components/app-nav";
+import { BottomNav } from "~/app/_components/bottom-nav";
 import { IngressProvider } from "~/app/_components/ingress-provider";
 import { env } from "~/env";
 import { TRPCReactProvider } from "~/trpc/react";
@@ -18,9 +19,9 @@ export const metadata: Metadata = {
       ? "https://pacer.app"
       : "http://localhost:3000",
   ),
-  title: "Pacer — Dein persönlicher Trainingscoach",
+  title: "Pacer",
   description:
-    "WHOOP-ähnliche Coaching-App auf Basis deiner Garmin-Daten. Tägliche Readiness-Werte, personalisierte Workouts und smarte Trainingsempfehlungen.",
+    "Trainingscoach auf Basis deiner Garmin-Daten: tägliche Readiness, Empfehlung für heute und die Analyse dahinter — lokal in Home Assistant.",
   openGraph: {
     title: "Pacer",
     description:
@@ -30,8 +31,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "white" },
-    { media: "(prefers-color-scheme: dark)", color: "black" },
+    { media: "(prefers-color-scheme: light)", color: "#f9f7f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#131012" },
   ],
 };
 
@@ -62,11 +63,9 @@ export default function RootLayout(props: { children: React.ReactNode }) {
             <TRPCReactProvider>
               <AppNav />
               {props.children}
+              <BottomNav />
             </TRPCReactProvider>
           </IngressProvider>
-          <div className="absolute right-4 bottom-4">
-            <ThemeToggle />
-          </div>
           <Toaster />
         </ThemeProvider>
       </body>

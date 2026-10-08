@@ -1,6 +1,6 @@
 {
   "name": "@acme/nextjs",
-  "version": "0.24.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,6 +28,7 @@
     "@trpc/server": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
     "better-auth": "catalog:",
+    "lucide-react": "^1.52.0",
     "next": "^16.2.6",
     "pg": "^8.21.0",
     "react": "catalog:react19",

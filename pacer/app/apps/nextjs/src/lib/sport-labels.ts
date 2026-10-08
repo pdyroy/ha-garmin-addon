@@ -5,6 +5,17 @@
  * `workout/[id]/page.tsx` — the copies disagreed on whether
  * `strength_training` resolved at all.
  */
+import type { LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Bike,
+  Dumbbell,
+  Footprints,
+  Mountain,
+  PersonStanding,
+  Waves,
+} from "lucide-react";
+
 const SPORT_LABELS_DE: Record<string, string> = {
   running: "Laufen",
   "trail running": "Trailrunning",
@@ -45,4 +56,17 @@ export function sportLabel(sportType: string | null | undefined): string {
     SPORT_LABELS_DE[spaced] ??
     spaced.replace(/\b\w/g, (c) => c.toUpperCase())
   );
+}
+
+/** One icon per sport family, matched on the raw Garmin type. */
+export function sportIcon(sportType: string | null | undefined): LucideIcon {
+  const t = (sportType ?? "").toLowerCase();
+  if (/run|jog/.test(t)) return Footprints;
+  if (/cycl|bik|ride/.test(t)) return Bike;
+  if (t.includes("swim")) return Waves;
+  if (/strength|weight|lift/.test(t)) return Dumbbell;
+  if (/hik|walk/.test(t)) return Mountain;
+  if (/yoga|pilates|stretch|mobil|breath|medit/.test(t)) return PersonStanding;
+  if (t.includes("row")) return Waves;
+  return Activity;
 }

@@ -5,7 +5,7 @@ import { isSingleUserFallbackAllowed } from "@acme/api/ingress";
 
 import { getSession } from "~/auth/server";
 import { PageShell } from "~/components/page-shell";
-import { HydrateClient, prefetch, trpc } from "~/trpc/server";
+import { HydrateClient } from "~/trpc/server";
 import { AuthShowcase } from "./_components/auth-showcase";
 import { DashboardHome } from "./_components/dashboard-home";
 
@@ -28,10 +28,9 @@ export default async function HomePage() {
     );
   }
 
-  prefetch(trpc.readiness.getToday.queryOptions());
-  prefetch(trpc.workout.getToday.queryOptions());
-  prefetch(trpc.coach.getDailyRecommendation.queryOptions({ userId }));
-
+  // No server prefetch: the cards read these with useQuery, and a prefetch
+  // still streaming during SSR rendered their skeletons on the server while
+  // the client hydrated with data — a hydration mismatch on every slow load.
   return (
     <HydrateClient>
       <PageShell density="data">

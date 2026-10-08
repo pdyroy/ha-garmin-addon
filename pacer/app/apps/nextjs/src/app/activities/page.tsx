@@ -7,6 +7,7 @@ import { cn } from "@acme/ui";
 
 import { IngressLink as Link } from "~/app/_components/ingress-link";
 import { PageShell } from "~/components/page-shell";
+import { SportIcon } from "~/components/sport-icon";
 import {
   formatDateInTz,
   formatTimeInTz,
@@ -15,7 +16,6 @@ import {
 import { fmtNum } from "~/lib/format-number";
 import { sportLabel } from "~/lib/sport-labels";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -31,49 +31,9 @@ const SPORT_FILTERS = [
   { value: "hiking", label: "Wandern" },
 ] as const;
 
-const SPORT_ICONS: Record<string, string> = {
-  running: "🏃",
-  trail_running: "🏃",
-  treadmill_running: "🏃",
-  indoor_running: "🏃",
-  cycling: "🚴",
-  road_biking: "🚴",
-  mountain_biking: "🚴",
-  indoor_cycling: "🚴",
-  virtual_ride: "🚴",
-  strength_training: "🏋️",
-  weightlifting: "🏋️",
-  swimming: "🏊",
-  lap_swimming: "🏊",
-  open_water_swimming: "🏊",
-  walking: "🚶",
-  treadmill_walking: "🚶",
-  hiking: "⛰️",
-  yoga: "🧘",
-  pilates: "🧘",
-  meditation: "🧘",
-  stretching: "🧘",
-  breathwork: "🧘",
-  mobility: "🧘",
-  elliptical: "🔄",
-  rowing: "🚣",
-  indoor_rowing: "🚣",
-  other: "🏅",
-};
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function sportIcon(sportType: string | null): string {
-  if (!sportType) return "🏅";
-  const key = sportType.toLowerCase();
-  return (
-    SPORT_ICONS[key] ??
-    Object.entries(SPORT_ICONS).find(([k]) => key.includes(k))?.[1] ??
-    "🏅"
-  );
-}
 
 function formatDuration(minutes: number | null): string {
   if (minutes == null) return "—";
@@ -126,8 +86,8 @@ export default function ActivitiesPage() {
       <div className="space-y-4">
         {/* Header */}
         <div>
-          <h1 className="pl-12 text-2xl font-bold">Aktivitäten</h1>
-          <p className="text-muted-foreground pl-12 text-sm">
+          <h1 className="page-title">Aktivitäten</h1>
+          <p className="text-muted-foreground text-sm">
             Deine letzten Workouts
           </p>
         </div>
@@ -177,8 +137,8 @@ export default function ActivitiesPage() {
                   className="bg-card hover:bg-accent flex items-center gap-3 rounded-xl p-3 transition-colors"
                 >
                   {/* Sport Icon */}
-                  <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg">
-                    {sportIcon(a.sportType)}
+                  <div className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg">
+                    <SportIcon type={a.sportType} />
                   </div>
 
                   {/* Info */}
@@ -215,9 +175,9 @@ export default function ActivitiesPage() {
                       )}
                     </div>
                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                      {a.avgHr != null && <span>❤️ {a.avgHr}</span>}
+                      {a.avgHr != null && <span>{a.avgHr}</span>}
                       {a.strainScore != null && (
-                        <span>🔥 {Math.round(a.strainScore)}</span>
+                        <span>{Math.round(a.strainScore)}</span>
                       )}
                     </div>
                   </div>
@@ -251,8 +211,8 @@ export default function ActivitiesPage() {
                           href={`/activities/${a.id}`}
                           className="flex items-center gap-2 font-medium"
                         >
-                          <span className="bg-muted flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm">
-                            {sportIcon(a.sportType)}
+                          <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
+                            <SportIcon type={a.sportType} />
                           </span>
                           <span className="truncate">
                             {sportLabel(a.sportType)}
@@ -277,11 +237,11 @@ export default function ActivitiesPage() {
                           : "—"}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
-                        {a.avgHr != null ? `❤️ ${a.avgHr}` : "—"}
+                        {a.avgHr != null ? `${a.avgHr} bpm` : "—"}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {a.strainScore != null
-                          ? `🔥 ${Math.round(a.strainScore)}`
+                          ? `Strain ${Math.round(a.strainScore)}`
                           : "—"}
                       </td>
                     </tr>
@@ -292,8 +252,6 @@ export default function ActivitiesPage() {
           </>
         )}
       </div>
-
-      <BottomNav />
     </PageShell>
   );
 }

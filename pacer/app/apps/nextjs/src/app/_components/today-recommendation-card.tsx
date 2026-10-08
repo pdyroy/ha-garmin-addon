@@ -5,6 +5,7 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 
 import type { RouterOutputs } from "@acme/api";
 import type { Recommendation, RuleTrace } from "@acme/engine";
@@ -39,56 +40,62 @@ const ACTION_STATE_LABEL: Record<RecommendationActionState["kind"], string> = {
 
 const SEVERITY_STYLE: Record<
   RuleTrace["severity"],
-  { label: string; icon: string; className: string }
+  { label: string; Icon: typeof Info; className: string }
 > = {
-  info: {
-    label: "Info",
-    icon: "ℹ️",
-    className:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
-  },
-  warn: {
-    label: "Warnung",
-    icon: "⚠️",
-    className:
-      "border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300",
-  },
-  block: {
-    label: "Blockiert",
-    icon: "⛔",
-    className: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
-  },
+  info: { label: "Info", Icon: Info, className: "text-info" },
+  warn: { label: "Warnung", Icon: TriangleAlert, className: "text-caution" },
+  block: { label: "Blockiert", Icon: Ban, className: "text-concern" },
+};
+
+/** German names for the engine's workout slugs; unknown slugs are title-cased. */
+const WORKOUT_LABEL: Record<string, string> = {
+  easy_run: "Lockerer Lauf",
+  recovery_jog: "Regenerationslauf",
+  steady_run: "Gleichmäßiger Lauf",
+  run: "Lauf",
+  tempo: "Tempolauf",
+  tempo_run: "Tempolauf",
+  long_run: "Langer Lauf",
+  intervals: "Intervalle",
+  vo2max_intervals: "VO2max-Intervalle",
+  fartlek: "Fahrtspiel",
+  strides: "Lauf + Steigerungen",
+  endurance_ride: "Grundlagenausfahrt",
+  recovery_spin: "Regenerationsfahrt",
+  sweet_spot: "Sweet Spot",
+  upper_heavy: "Oberkörper schwer",
+  lower_heavy: "Unterkörper schwer",
+  full_body: "Ganzkörper",
+  deload: "Deload",
+  rest: "Ruhetag",
+  yoga: "Yoga",
+  mobility: "Mobilität",
+  race: "Wettkampf",
+};
+
+const INTENSITY_LABEL: Record<string, string> = {
+  easy: "locker",
+  recovery: "Erholung",
+  moderate: "moderat",
+  hard: "hart",
+  max: "maximal",
 };
 
 function titleCase(value: string): string {
   return value
-    .replace(/_/g, " ")
-    .replace(/-/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/[_-]+/g, " ")
     .trim()
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatHeadline(recommendation: Recommendation): string {
-  if (recommendation.action !== "workout") {
+  if (recommendation.action !== "workout" || !recommendation.workoutType) {
     return ACTION_LABEL[recommendation.action];
   }
-
-  const workoutType = recommendation.workoutType
-    ? titleCase(recommendation.workoutType)
-    : ACTION_LABEL[recommendation.action];
-  const intensity = recommendation.intensity
-    ? titleCase(recommendation.intensity)
-    : null;
-
-  if (
-    !intensity ||
-    workoutType.toLowerCase().includes(intensity.toLowerCase())
-  ) {
-    return workoutType;
-  }
-
-  return `${intensity} ${workoutType.toLowerCase()}`;
+  return (
+    WORKOUT_LABEL[recommendation.workoutType] ??
+    titleCase(recommendation.workoutType)
+  );
 }
 
 function formatDuration(durationMin: number | undefined): string {
@@ -113,13 +120,9 @@ const CONFIDENCE_LABEL: Record<ReturnType<typeof confidenceLevel>, string> = {
 };
 
 function confidenceClass(level: ReturnType<typeof confidenceLevel>): string {
-  if (level === "high") {
-    return "border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300";
-  }
-  if (level === "medium") {
-    return "border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300";
-  }
-  return "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300";
+  if (level === "high") return "bg-good/12 text-good";
+  if (level === "medium") return "bg-caution/12 text-caution";
+  return "bg-elevated/12 text-elevated";
 }
 
 function shiftIsoDay(value: string, days: number): string {
@@ -128,12 +131,14 @@ function shiftIsoDay(value: string, days: number): string {
   return shifted.toISOString().slice(0, 10);
 }
 
+const PENDING = <LoaderCircle className="animate-spin" aria-hidden />;
+
 function RecommendationSkeleton() {
   return (
     <section
       aria-busy="true"
       aria-label="Lädt die heutige Empfehlung"
-      className="bg-card animate-pulse rounded-2xl border p-5"
+      className="panel animate-pulse p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="bg-muted h-6 w-36 rounded-full" />
@@ -200,11 +205,11 @@ export function TodayRecommendationCard({
 
   if (query.isError) {
     return (
-      <section className="bg-card rounded-2xl border p-5 text-center">
-        <h2 className="text-lg font-semibold">Empfehlung nicht verfügbar</h2>
+      <section className="panel p-5">
+        <h2 className="font-medium">Empfehlung nicht verfügbar</h2>
         <p className="text-muted-foreground mt-2 text-sm">
-          Pacer konnte die heutige Empfehlung nicht laden. Bitte versuch es
-          noch einmal.
+          Pacer konnte die heutige Empfehlung nicht laden. Bitte versuch es noch
+          einmal.
         </p>
         <Button
           className="mt-4 w-full sm:w-auto"
@@ -220,11 +225,11 @@ export function TodayRecommendationCard({
 
   if (!data?.recommendation) {
     return (
-      <section className="bg-card rounded-2xl border p-5 text-center">
-        <h2 className="text-lg font-semibold">Keine Empfehlung für heute</h2>
+      <section className="panel p-5">
+        <h2 className="font-medium">Keine Empfehlung für heute</h2>
         <p className="text-muted-foreground mt-2 text-sm">
-          Pacer konnte keine Empfehlung laden. Versuch es nach dem nächsten
-          Sync erneut.
+          Pacer konnte keine Empfehlung laden. Versuch es nach dem nächsten Sync
+          erneut.
         </p>
         <Button
           className="mt-4 w-full sm:w-auto"
@@ -270,45 +275,23 @@ export function TodayRecommendationCard({
     deferMutation.mutate({ ...actionInput, deferToDate: deferDate });
   }
 
+  const intensity = recommendation.intensity
+    ? (INTENSITY_LABEL[recommendation.intensity] ?? recommendation.intensity)
+    : null;
+
   return (
     <section
-      className="bg-card rounded-2xl border p-5 shadow-sm"
+      className="panel flex flex-col p-5"
       data-testid="today-recommendation-card"
+      aria-labelledby="recommendation-title"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="bg-primary text-primary-foreground rounded-full px-3 py-1 text-xs font-semibold"
-              data-testid="today-recommendation-headline"
-            >
-              {formatHeadline(recommendation)}
-            </span>
-            <span
-              className="text-muted-foreground text-xs font-medium tabular-nums"
-              data-testid="today-recommendation-duration"
-            >
-              {formatDuration(recommendation.durationMin)}
-            </span>
-            {actionState ? (
-              <span
-                className="border-primary/30 bg-primary/10 text-primary rounded-full border px-3 py-1 text-xs font-semibold"
-                data-testid="today-recommendation-action-state"
-              >
-                {ACTION_STATE_LABEL[actionState.kind]}
-                {actionState.deferToDate
-                  ? ` bis ${actionState.deferToDate}`
-                  : ""}
-              </span>
-            ) : null}
-          </div>
-          <h2 className="mt-3 text-xl leading-tight font-semibold">
-            {recommendation.reason}
-          </h2>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="recommendation-title" className="text-sm font-medium">
+          Empfehlung für heute
+        </h2>
         <span
           className={cn(
-            "inline-flex w-fit items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold capitalize",
+            "rounded-full px-2 py-0.5 text-xs font-medium",
             confidenceClass(confidence),
           )}
           aria-label={`Konfidenz ${CONFIDENCE_LABEL[confidence]}, ${Math.round(
@@ -319,96 +302,102 @@ export function TodayRecommendationCard({
         </span>
       </div>
 
-      <details
-        className="mt-4 rounded-xl border p-3"
-        data-testid="rule-trace-accordion"
+      <p
+        className="mt-3 text-2xl font-semibold tracking-tight"
+        data-testid="today-recommendation-headline"
       >
-        <summary className="focus-visible:ring-ring cursor-pointer text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none">
-          Warum
+        {formatHeadline(recommendation)}
+      </p>
+      <p
+        className="text-muted-foreground mt-1 text-sm tabular-nums"
+        data-testid="today-recommendation-duration"
+      >
+        {formatDuration(recommendation.durationMin)}
+        {intensity ? ` · ${intensity}` : ""}
+        {actionState ? (
+          <span
+            className="text-primary font-medium"
+            data-testid="today-recommendation-action-state"
+          >
+            {" · "}
+            {ACTION_STATE_LABEL[actionState.kind]}
+            {actionState.deferToDate ? ` bis ${actionState.deferToDate}` : ""}
+          </span>
+        ) : null}
+      </p>
+      <p className="mt-3 text-sm text-pretty">{recommendation.reason}</p>
+
+      <details className="group mt-4" data-testid="rule-trace-accordion">
+        <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring w-fit cursor-pointer rounded text-sm font-medium focus-visible:ring-2 focus-visible:outline-none">
+          Warum diese Empfehlung?
         </summary>
-        <div className="mt-3 space-y-2">
+        <ul className="mt-3 space-y-2">
           {visibleRules.length > 0 ? (
             visibleRules.map((rule) => {
               const style = SEVERITY_STYLE[rule.severity];
               return (
-                <div
+                <li
                   key={rule.ruleId}
                   data-testid="rule-trace-row"
-                  className={cn(
-                    "rounded-lg border px-3 py-2 text-sm",
-                    style.className,
-                  )}
+                  className="flex gap-2 text-sm"
                 >
-                  <span className="mr-2" aria-hidden="true">
-                    {style.icon}
-                  </span>
-                  <span className="font-semibold">{style.label}:</span>{" "}
+                  <style.Icon
+                    className={cn("mt-0.5 size-4 shrink-0", style.className)}
+                    aria-label={style.label}
+                  />
                   <span>{rule.message}</span>
-                </div>
+                </li>
               );
             })
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <li className="text-muted-foreground text-sm">
               Heute wurden keine Regeln ausgelöst.
-            </p>
+            </li>
           )}
-
-          {!showAllRules && recommendation.rules.length > firedRules.length && (
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto px-0 text-xs"
-              onClick={() => setShowAllRules(true)}
-            >
-              Alle geprüften Regeln anzeigen
-            </Button>
-          )}
-        </div>
+        </ul>
+        {!showAllRules && recommendation.rules.length > firedRules.length && (
+          <Button
+            type="button"
+            variant="link"
+            className="mt-1 h-auto px-0 text-xs"
+            onClick={() => setShowAllRules(true)}
+          >
+            Alle geprüften Regeln anzeigen
+          </Button>
+        )}
       </details>
 
-      <div className="mt-5 flex gap-2">
+      <div className="mt-auto grid grid-cols-3 gap-2 pt-5">
         <Button
           type="button"
-          className="flex-1 bg-green-600 text-white hover:bg-green-500"
+          className="min-w-0 px-2"
           disabled={isAnyMutationPending || !auditId}
           onClick={() => acceptMutation.mutate(actionInput)}
           data-testid="recommendation-accept"
         >
-          {acceptMutation.isPending ? (
-            <span aria-label="Wird angenommen" role="status">
-              ⏳
-            </span>
-          ) : null}
+          {acceptMutation.isPending && PENDING}
           Annehmen
         </Button>
         <Button
           type="button"
-          variant="secondary"
-          className="flex-1"
+          variant="outline"
+          className="min-w-0 px-2"
           disabled={isAnyMutationPending || !auditId}
           onClick={() => skipMutation.mutate(actionInput)}
           data-testid="recommendation-skip"
         >
-          {skipMutation.isPending ? (
-            <span aria-label="Wird übersprungen" role="status">
-              ⏳
-            </span>
-          ) : null}
-          Überspringen
+          {skipMutation.isPending && PENDING}
+          Auslassen
         </Button>
         <Button
           type="button"
           variant="outline"
-          className="flex-1"
+          className="min-w-0 px-2"
           disabled={isAnyMutationPending || !auditId}
           onClick={openDeferPicker}
           data-testid="recommendation-defer"
         >
-          {deferMutation.isPending ? (
-            <span aria-label="Wird verschoben" role="status">
-              ⏳
-            </span>
-          ) : null}
+          {deferMutation.isPending && PENDING}
           Verschieben
         </Button>
       </div>
@@ -417,7 +406,7 @@ export function TodayRecommendationCard({
         <div
           aria-labelledby="defer-dialog-title"
           aria-modal="true"
-          className="bg-background mt-4 rounded-xl border p-4 shadow-sm"
+          className="bg-muted/50 mt-4 rounded-lg p-4"
           role="dialog"
         >
           <form className="space-y-3" onSubmit={submitDefer}>
@@ -455,11 +444,7 @@ export function TodayRecommendationCard({
                 }
                 data-testid="recommendation-save-defer"
               >
-                {deferMutation.isPending ? (
-                  <span aria-label="Wird verschoben" role="status">
-                    ⏳
-                  </span>
-                ) : null}
+                {deferMutation.isPending && PENDING}
                 Verschiebedatum speichern
               </Button>
               <Button

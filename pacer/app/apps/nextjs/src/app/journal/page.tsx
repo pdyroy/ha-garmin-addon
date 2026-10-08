@@ -2,17 +2,18 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2, X } from "lucide-react";
 
 import { cn } from "@acme/ui";
 import { Button } from "@acme/ui/button";
 import { toast } from "@acme/ui/toast";
 
 import { IngressLink as Link } from "~/app/_components/ingress-link";
+import { Glyph } from "~/components/glyph";
+import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { PageShell } from "~/components/page-shell";
-import { BottomNav } from "../_components/bottom-nav";
 
 // ---------------------------------------------------------------------------
 // Tag definitions (legacy lifestyle tags)
@@ -57,19 +58,24 @@ const TAGS: TagDef[] = [
   { key: "meditation", emoji: "🧘", label: "Meditation", type: "toggle" },
   { key: "illness", emoji: "🤒", label: "Krankheit", type: "toggle" },
   { key: "social", emoji: "🎉", label: "Soziales", type: "toggle" },
-  { key: "supplements", emoji: "💊", label: "Nahrungsergänzung", type: "toggle" },
+  {
+    key: "supplements",
+    emoji: "💊",
+    label: "Nahrungsergänzung",
+    type: "toggle",
+  },
 ];
 
 const TAG_COLORS: Record<string, string> = {
-  alcohol: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-  caffeine: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-  travel: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  stress: "bg-red-500/20 text-red-400 border-red-500/30",
-  hydration: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
-  meditation: "bg-purple-500/20 text-purple-400 border-purple-500/30",
-  illness: "bg-orange-500/20 text-orange-400 border-orange-500/30",
-  social: "bg-pink-500/20 text-pink-400 border-pink-500/30",
-  supplements: "bg-green-500/20 text-green-400 border-green-500/30",
+  alcohol: "bg-caution/20 text-caution border-caution/30",
+  caffeine: "bg-caution/20 text-caution border-caution/30",
+  travel: "bg-info/20 text-info border-info/30",
+  stress: "bg-concern/20 text-concern border-concern/30",
+  hydration: "bg-chart-3/20 text-chart-3 border-chart-3/30",
+  meditation: "bg-chart-4/20 text-chart-4 border-chart-4/30",
+  illness: "bg-elevated/20 text-elevated border-elevated/30",
+  social: "bg-primary/20 text-primary border-primary/30",
+  supplements: "bg-good/20 text-good border-good/30",
 };
 
 // ---------------------------------------------------------------------------
@@ -399,510 +405,505 @@ export default function JournalPage() {
     <PageShell density="reading">
       {/* ---- Header ---- */}
       <div className="mb-6">
-        <h1 className="text-xl font-bold">Journal</h1>
+        <h1 className="page-title">Journal</h1>
         <p className="text-muted-foreground text-sm">
           Erfasse Faktoren, die deine Leistung beeinflussen
         </p>
       </div>
 
       <div className="space-y-6">
-      {/* ---- Date Selector ---- */}
-      <div className="flex items-center justify-between">
-        <Button variant="outline" size="sm" onClick={() => shiftDate(-1)}>
-          ←
-        </Button>
-        <button
-          className="text-sm font-medium"
-          onClick={() => {
-            setSyncedDate(null);
-            setSelectedDate(toDateStr(new Date(), timezone));
-          }}
-        >
-          {selectedDate === toDateStr(new Date(), timezone)
-            ? "Heute"
-            : fmtDate(selectedDate, timezone)}
-        </button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => shiftDate(1)}
-          disabled={selectedDate === toDateStr(new Date(), timezone)}
-        >
-          →
-        </Button>
-      </div>
-
-      {/* ---- Body Feel Section ---- */}
-      <div className="bg-card space-y-5 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-          Körpergefühl
-        </h2>
-
-        {/* Soreness Score */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">
-            Muskelkater{" "}
-            <span className="text-muted-foreground text-xs font-normal">
-              (1 = Keiner · 10 = Stark)
-            </span>
-          </p>
-          <ScoreSlider
-            value={sorenessScore}
-            onChange={setSorenessScore}
-            lowLabel="Keiner"
-            midLabel="Wie stark ist dein Muskelkater?"
-            highLabel="Stark"
-          />
-        </div>
-
-        {/* Soreness Regions */}
-        {sorenessScore !== null && sorenessScore > 1 && (
-          <div className="space-y-2">
-            <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-              Wo?
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {SORENESS_REGIONS.map((region) => (
-                <button
-                  key={region}
-                  onClick={() => toggleSorenessRegion(region)}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs transition-all",
-                    sorenessRegions.includes(region)
-                      ? "border-orange-500/50 bg-orange-500/20 text-orange-400"
-                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
-                  )}
-                >
-                  {region}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Mood Score */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">
-            Stimmung{" "}
-            <span className="text-muted-foreground text-xs font-normal">
-              (1 = Schlecht · 10 = Großartig)
-            </span>
-          </p>
-          <ScoreSlider
-            value={moodScore}
-            onChange={setMoodScore}
-            lowLabel="Schlecht"
-            midLabel="Wie fühlst du dich?"
-            highLabel="Großartig"
-          />
-        </div>
-      </div>
-
-      {/* ---- Inputs Section ---- */}
-      <div className="bg-card space-y-5 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-          Eingaben
-        </h2>
-
-        {/* Caffeine */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">☕ Koffein</p>
-          <div className="flex flex-wrap gap-2">
-            {CAFFEINE_OPTIONS.map((mg) => (
-              <button
-                key={mg}
-                onClick={() =>
-                  setCaffeineAmountMg(caffeineAmountMg === mg ? null : mg)
-                }
-                className={cn(
-                  "rounded-xl border px-3 py-1.5 text-xs transition-all",
-                  caffeineAmountMg === mg
-                    ? "border-yellow-500/50 bg-yellow-500/20 text-yellow-400"
-                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
-                )}
-              >
-                {mg === 400 ? "400+" : mg === 0 ? "Keine" : `${mg}mg`}
-              </button>
-            ))}
-          </div>
-          {caffeineAmountMg !== null && caffeineAmountMg > 0 && (
-            <input
-              type="text"
-              placeholder="Uhrzeit (HH:MM)"
-              value={caffeineTime}
-              onChange={(e) => setCaffeineTime(e.target.value)}
-              className="bg-secondary/50 border-border focus:ring-primary/40 rounded-lg border px-3 py-1.5 text-xs focus:ring-2 focus:outline-none"
-            />
-          )}
-        </div>
-
-        {/* Alcohol */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">🍺 Alkohol</p>
-          <div className="flex flex-wrap gap-2">
-            {ALCOHOL_OPTIONS.map((n) => (
-              <button
-                key={n}
-                onClick={() => setAlcoholDrinks(alcoholDrinks === n ? null : n)}
-                className={cn(
-                  "rounded-xl border px-3 py-1.5 text-xs transition-all",
-                  alcoholDrinks === n
-                    ? "border-amber-500/50 bg-amber-500/20 text-amber-400"
-                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
-                )}
-              >
-                {n === 5 ? "5+" : n === 0 ? "Keine" : `${n}`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Nap */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">😴 Nickerchen</p>
-          <div className="flex flex-wrap gap-2">
-            {NAP_OPTIONS.map((min) => (
-              <button
-                key={min}
-                onClick={() => setNapMinutes(napMinutes === min ? null : min)}
-                className={cn(
-                  "rounded-xl border px-3 py-1.5 text-xs transition-all",
-                  napMinutes === min
-                    ? "border-blue-500/50 bg-blue-500/20 text-blue-400"
-                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
-                )}
-              >
-                {min === 0 ? "Keins" : `${min}m`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Medications / Supplements */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">💊 Medikamente / Nahrungsergänzung</p>
-          <input
-            type="text"
-            placeholder="z. B. Ibuprofen, Magnesium (kommagetrennt)"
-            value={medicationsText}
-            onChange={(e) => setMedicationsText(e.target.value)}
-            className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border p-2.5 text-xs focus:ring-2 focus:outline-none"
-          />
-        </div>
-      </div>
-
-      {/* ---- Lifestyle Tags Section ---- */}
-      <div className="bg-card space-y-4 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-          Lebensstil
-        </h2>
-
-        <div className="grid-metrics">
-          {TAGS.map((tag) => {
-            const active = tags[tag.key] !== undefined;
-            const value = tags[tag.key];
-
-            return (
-              <button
-                key={tag.key}
-                onClick={() =>
-                  tag.type === "toggle"
-                    ? toggleTag(tag.key)
-                    : cycleSelectTag(tag.key, tag.options!)
-                }
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs transition-all",
-                  active
-                    ? TAG_COLORS[tag.key]
-                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
-                )}
-              >
-                <span className="text-base">{tag.emoji}</span>
-                <span className="font-medium">{tag.label}</span>
-                {active && typeof value === "string" && (
-                  <span className="bg-foreground/10 rounded-full px-1.5 py-0.5 text-[10px]">
-                    {value}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Notes */}
-        <div className="space-y-2">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Notizen
-          </h2>
-          <textarea
-            className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border p-3 text-sm placeholder:text-muted-foreground focus:ring-2 focus:outline-none"
-            rows={3}
-            placeholder="Wie fühlst du dich heute?"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-        </div>
-      </div>
-
-      {/* ---- Cycle Section (hidden for male profiles) ---- */}
-      {showCycleTracking && (
-        <div className="bg-card rounded-2xl border p-4">
+        {/* ---- Date Selector ---- */}
+        <div className="flex items-center justify-between">
+          <Button variant="outline" size="sm" onClick={() => shiftDate(-1)}>
+            ←
+          </Button>
           <button
-            onClick={() => setShowCycle((v) => !v)}
-            className="flex w-full items-center justify-between text-sm font-medium"
+            className="text-sm font-medium"
+            onClick={() => {
+              setSyncedDate(null);
+              setSelectedDate(toDateStr(new Date(), timezone));
+            }}
           >
-            <span>🩸 Zyklus verfolgen</span>
-            <span className="text-muted-foreground text-xs">
-              {showCycle ? "▲ Ausblenden" : "▼ Anzeigen"}
-            </span>
+            {selectedDate === toDateStr(new Date(), timezone)
+              ? "Heute"
+              : fmtDate(selectedDate, timezone)}
           </button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => shiftDate(1)}
+            disabled={selectedDate === toDateStr(new Date(), timezone)}
+          >
+            →
+          </Button>
+        </div>
 
-          {showCycle && (
-            <div className="mt-4 space-y-3">
-              <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                Menstruationsphase
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {MENSTRUAL_PHASES.map((phase) => (
+        {/* ---- Body Feel Section ---- */}
+        <div className="bg-card space-y-5 rounded-2xl border p-4">
+          <h2 className="text-sm font-medium">Körpergefühl</h2>
+
+          {/* Soreness Score */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Muskelkater{" "}
+              <span className="text-muted-foreground text-xs font-normal">
+                (1 = Keiner · 10 = Stark)
+              </span>
+            </p>
+            <ScoreSlider
+              value={sorenessScore}
+              onChange={setSorenessScore}
+              lowLabel="Keiner"
+              midLabel="Wie stark ist dein Muskelkater?"
+              highLabel="Stark"
+            />
+          </div>
+
+          {/* Soreness Regions */}
+          {sorenessScore !== null && sorenessScore > 1 && (
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-xs font-medium">Wo?</p>
+              <div className="flex flex-wrap gap-1.5">
+                {SORENESS_REGIONS.map((region) => (
                   <button
-                    key={phase.key}
-                    onClick={() =>
-                      setMenstrualPhase(
-                        menstrualPhase === phase.key ? null : phase.key,
-                      )
-                    }
+                    key={region}
+                    onClick={() => toggleSorenessRegion(region)}
                     className={cn(
-                      "flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs transition-all",
-                      menstrualPhase === phase.key
-                        ? "border-pink-500/50 bg-pink-500/20 text-pink-400"
+                      "rounded-full border px-2.5 py-1 text-xs transition-all",
+                      sorenessRegions.includes(region)
+                        ? "border-elevated/50 bg-elevated/20 text-elevated"
                         : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
                     )}
                   >
-                    <span>{phase.emoji}</span>
-                    <span className="font-medium">{phase.label}</span>
+                    {region}
                   </button>
                 ))}
               </div>
             </div>
           )}
-        </div>
-      )}
 
-      {/* ---- Save ---- */}
-      <Button
-        className="w-full"
-        onClick={handleSave}
-        disabled={upsertMutation.isPending}
-      >
-        {upsertMutation.isPending ? "Wird gespeichert…" : "Eintrag speichern"}
-      </Button>
-
-      {/* ---- Journal History ---- */}
-      <div>
-        <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wider uppercase">
-          Letzte Einträge
-        </h2>
-
-        {historyQuery.isLoading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="bg-card h-16 animate-pulse rounded-xl border"
-              />
-            ))}
-          </div>
-        ) : !historyQuery.data?.length ? (
-          <div className="bg-card rounded-xl border p-4">
-            <p className="text-muted-foreground text-sm">
-              Noch keine Einträge. Starte oben mit deinem Journal!
-            </p>
-          </div>
-        ) : (
+          {/* Mood Score */}
           <div className="space-y-2">
-            {historyQuery.data.map((entry) => {
-              const entryTags = entry.tags ?? {};
-              const activeTagKeys = Object.keys(entryTags);
-              const isActive = entry.date === selectedDate;
+            <p className="text-sm font-medium">
+              Stimmung{" "}
+              <span className="text-muted-foreground text-xs font-normal">
+                (1 = Schlecht · 10 = Großartig)
+              </span>
+            </p>
+            <ScoreSlider
+              value={moodScore}
+              onChange={setMoodScore}
+              lowLabel="Schlecht"
+              midLabel="Wie fühlst du dich?"
+              highLabel="Großartig"
+            />
+          </div>
+        </div>
+
+        {/* ---- Inputs Section ---- */}
+        <div className="bg-card space-y-5 rounded-2xl border p-4">
+          <h2 className="text-sm font-medium">Eingaben</h2>
+
+          {/* Caffeine */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Koffein</p>
+            <div className="flex flex-wrap gap-2">
+              {CAFFEINE_OPTIONS.map((mg) => (
+                <button
+                  key={mg}
+                  onClick={() =>
+                    setCaffeineAmountMg(caffeineAmountMg === mg ? null : mg)
+                  }
+                  className={cn(
+                    "rounded-xl border px-3 py-1.5 text-xs transition-all",
+                    caffeineAmountMg === mg
+                      ? "border-caution/50 bg-caution/20 text-caution"
+                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
+                  )}
+                >
+                  {mg === 400 ? "400+" : mg === 0 ? "Keine" : `${mg}mg`}
+                </button>
+              ))}
+            </div>
+            {caffeineAmountMg !== null && caffeineAmountMg > 0 && (
+              <input
+                type="text"
+                placeholder="Uhrzeit (HH:MM)"
+                value={caffeineTime}
+                onChange={(e) => setCaffeineTime(e.target.value)}
+                className="bg-secondary/50 border-border focus:ring-primary/40 rounded-lg border px-3 py-1.5 text-xs focus:ring-2 focus:outline-none"
+              />
+            )}
+          </div>
+
+          {/* Alcohol */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Alkohol</p>
+            <div className="flex flex-wrap gap-2">
+              {ALCOHOL_OPTIONS.map((n) => (
+                <button
+                  key={n}
+                  onClick={() =>
+                    setAlcoholDrinks(alcoholDrinks === n ? null : n)
+                  }
+                  className={cn(
+                    "rounded-xl border px-3 py-1.5 text-xs transition-all",
+                    alcoholDrinks === n
+                      ? "border-caution/50 bg-caution/20 text-caution"
+                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
+                  )}
+                >
+                  {n === 5 ? "5+" : n === 0 ? "Keine" : `${n}`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Nap */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Nickerchen</p>
+            <div className="flex flex-wrap gap-2">
+              {NAP_OPTIONS.map((min) => (
+                <button
+                  key={min}
+                  onClick={() => setNapMinutes(napMinutes === min ? null : min)}
+                  className={cn(
+                    "rounded-xl border px-3 py-1.5 text-xs transition-all",
+                    napMinutes === min
+                      ? "border-info/50 bg-info/20 text-info"
+                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
+                  )}
+                >
+                  {min === 0 ? "Keins" : `${min}m`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Medications / Supplements */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Medikamente / Nahrungsergänzung
+            </p>
+            <input
+              type="text"
+              placeholder="z. B. Ibuprofen, Magnesium (kommagetrennt)"
+              value={medicationsText}
+              onChange={(e) => setMedicationsText(e.target.value)}
+              className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border p-2.5 text-xs focus:ring-2 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* ---- Lifestyle Tags Section ---- */}
+        <div className="bg-card space-y-4 rounded-2xl border p-4">
+          <h2 className="text-sm font-medium">Lebensstil</h2>
+
+          <div className="grid-metrics">
+            {TAGS.map((tag) => {
+              const active = tags[tag.key] !== undefined;
+              const value = tags[tag.key];
 
               return (
                 <button
-                  key={entry.date}
-                  onClick={() => loadEntry(entry.date)}
+                  key={tag.key}
+                  onClick={() =>
+                    tag.type === "toggle"
+                      ? toggleTag(tag.key)
+                      : cycleSelectTag(tag.key, tag.options!)
+                  }
                   className={cn(
-                    "bg-card w-full rounded-xl border p-3 text-left transition-all",
-                    isActive && "ring-primary/50 ring-2",
+                    "flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs transition-all",
+                    active
+                      ? TAG_COLORS[tag.key]
+                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
                   )}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">
-                        {fmtDate(entry.date, timezone)}
-                      </p>
-
-                      {/* Scores summary */}
-                      <div className="text-muted-foreground mt-1 flex flex-wrap gap-2 text-xs">
-                        {entry.sorenessScore != null && (
-                          <span>😣 {entry.sorenessScore}/10</span>
-                        )}
-                        {entry.moodScore != null && (
-                          <span>😊 {entry.moodScore}/10</span>
-                        )}
-                      </div>
-
-                      {activeTagKeys.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {activeTagKeys.map((key) => {
-                            const tagDef = TAGS.find((t) => t.key === key);
-                            if (!tagDef) return null;
-                            const val = entryTags[key];
-                            return (
-                              <span
-                                key={key}
-                                className={cn(
-                                  "rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                                  TAG_COLORS[key] ??
-                                    "bg-muted text-muted-foreground",
-                                )}
-                              >
-                                {tagDef.emoji}{" "}
-                                {typeof val === "string" ? val : tagDef.label}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {entry.notes && (
-                        <p className="text-muted-foreground mt-1 line-clamp-1 text-xs">
-                          {entry.notes}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Delete */}
-                    <div className="flex-shrink-0">
-                      {deleteConfirm === entry.date ? (
-                        <div className="flex gap-1">
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deleteMutation.mutate({ date: entry.date });
-                            }}
-                            disabled={deleteMutation.isPending}
-                          >
-                            Bestätigen
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteConfirm(null);
-                            }}
-                          >
-                            ✕
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-muted-foreground h-7 px-2 text-xs hover:text-red-400"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteConfirm(entry.date);
-                          }}
-                        >
-                          🗑
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+                  <span className="text-base">
+                    <Glyph emoji={tag.emoji} />
+                  </span>
+                  <span className="font-medium">{tag.label}</span>
+                  {active && typeof value === "string" && (
+                    <span className="bg-foreground/10 rounded-full px-1.5 py-0.5 text-[10px]">
+                      {value}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-        )}
-      </div>
 
-      {/* ---- Quick Correlation Preview ---- */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Korrelations-Insights
-          </h2>
-          <Link
-            href="/correlations"
-            className="text-primary text-xs font-medium"
-          >
-            Alle ansehen →
-          </Link>
+          {/* Notes */}
+          <div className="space-y-2">
+            <h2 className="text-sm font-medium">Notizen</h2>
+            <textarea
+              className="bg-secondary/50 border-border focus:ring-primary/40 placeholder:text-muted-foreground w-full rounded-xl border p-3 text-sm focus:ring-2 focus:outline-none"
+              rows={3}
+              placeholder="Wie fühlst du dich heute?"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
         </div>
 
-        {correlationsQuery.isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="bg-card h-14 animate-pulse rounded-xl border"
-              />
-            ))}
-          </div>
-        ) : topCorrelations.length === 0 ? (
-          <div className="bg-card rounded-xl border p-4">
-            <p className="text-muted-foreground text-sm">
-              Noch nicht genug Daten für eine Korrelationsanalyse.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {topCorrelations.map((c, i) => (
-              <Link
-                key={i}
-                href="/correlations"
-                className={cn(
-                  "bg-card flex items-center justify-between rounded-xl border p-3",
-                )}
-              >
-                <div>
-                  <p className="text-sm font-medium">
-                    {c.metricA} → {c.metricB}
-                  </p>
-                  <p className="text-muted-foreground text-xs">
-                    r = {fmtNum(c.rValue, 2)} ·{" "}
-                    {c.direction === "positive"
-                      ? "↑"
-                      : c.direction === "negative"
-                        ? "↓"
-                        : "→"}
-                  </p>
+        {/* ---- Cycle Section (hidden for male profiles) ---- */}
+        {showCycleTracking && (
+          <div className="bg-card rounded-2xl border p-4">
+            <button
+              onClick={() => setShowCycle((v) => !v)}
+              className="flex w-full items-center justify-between text-sm font-medium"
+            >
+              <span>Zyklus verfolgen</span>
+              <span className="text-muted-foreground text-xs">
+                {showCycle ? "▲ Ausblenden" : "▼ Anzeigen"}
+              </span>
+            </button>
+
+            {showCycle && (
+              <div className="mt-4 space-y-3">
+                <p className="text-sm font-medium">Menstruationsphase</p>
+                <div className="flex flex-wrap gap-2">
+                  {MENSTRUAL_PHASES.map((phase) => (
+                    <button
+                      key={phase.key}
+                      onClick={() =>
+                        setMenstrualPhase(
+                          menstrualPhase === phase.key ? null : phase.key,
+                        )
+                      }
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs transition-all",
+                        menstrualPhase === phase.key
+                          ? "border-primary/50 bg-primary/20 text-primary"
+                          : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
+                      )}
+                    >
+                      <span>
+                        <Glyph emoji={phase.emoji} />
+                      </span>
+                      <span className="font-medium">{phase.label}</span>
+                    </button>
+                  ))}
                 </div>
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-medium",
-                    c.strength === "strong"
-                      ? "bg-green-500/20 text-green-400"
-                      : c.strength === "moderate"
-                        ? "bg-yellow-500/20 text-yellow-400"
-                        : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {strengthLabel(c.strength)}
-                </span>
-              </Link>
-            ))}
+              </div>
+            )}
           </div>
         )}
-      </div>
 
-      </div>
+        {/* ---- Save ---- */}
+        <Button
+          className="w-full"
+          onClick={handleSave}
+          disabled={upsertMutation.isPending}
+        >
+          {upsertMutation.isPending ? "Wird gespeichert…" : "Eintrag speichern"}
+        </Button>
 
-      <BottomNav />
+        {/* ---- Journal History ---- */}
+        <div>
+          <h2 className="mb-3 text-sm font-medium">Letzte Einträge</h2>
+
+          {historyQuery.isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="bg-card h-16 animate-pulse rounded-xl border"
+                />
+              ))}
+            </div>
+          ) : !historyQuery.data?.length ? (
+            <div className="bg-card rounded-xl border p-4">
+              <p className="text-muted-foreground text-sm">
+                Noch keine Einträge. Starte oben mit deinem Journal!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {historyQuery.data.map((entry) => {
+                const entryTags = entry.tags ?? {};
+                const activeTagKeys = Object.keys(entryTags);
+                const isActive = entry.date === selectedDate;
+
+                return (
+                  // A row, not one big <button>: the delete controls inside
+                  // were buttons nested in a button — invalid HTML that broke
+                  // hydration.
+                  <div
+                    key={entry.date}
+                    className={cn(
+                      "bg-card w-full rounded-xl border p-3 transition-all",
+                      isActive && "ring-primary/50 ring-2",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => loadEntry(entry.date)}
+                        className="focus-visible:ring-ring min-w-0 flex-1 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <p className="text-sm font-medium">
+                          {fmtDate(entry.date, timezone)}
+                        </p>
+
+                        {/* Scores summary */}
+                        <div className="text-muted-foreground mt-1 flex flex-wrap gap-2 text-xs">
+                          {entry.sorenessScore != null && (
+                            <span>{entry.sorenessScore}/10</span>
+                          )}
+                          {entry.moodScore != null && (
+                            <span>{entry.moodScore}/10</span>
+                          )}
+                        </div>
+
+                        {activeTagKeys.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {activeTagKeys.map((key) => {
+                              const tagDef = TAGS.find((t) => t.key === key);
+                              if (!tagDef) return null;
+                              const val = entryTags[key];
+                              return (
+                                <span
+                                  key={key}
+                                  className={cn(
+                                    "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                                    TAG_COLORS[key] ??
+                                      "bg-muted text-muted-foreground",
+                                  )}
+                                >
+                                  <Glyph emoji={tagDef.emoji} />{" "}
+                                  {typeof val === "string" ? val : tagDef.label}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {entry.notes && (
+                          <p className="text-muted-foreground mt-1 line-clamp-1 text-xs">
+                            {entry.notes}
+                          </p>
+                        )}
+                      </button>
+
+                      {/* Delete */}
+                      <div className="flex-shrink-0">
+                        {deleteConfirm === entry.date ? (
+                          <div className="flex gap-1">
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteMutation.mutate({ date: entry.date });
+                              }}
+                              disabled={deleteMutation.isPending}
+                            >
+                              Bestätigen
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteConfirm(null);
+                              }}
+                            >
+                              <X aria-label="Abbrechen" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground hover:text-concern h-7 px-2 text-xs"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteConfirm(entry.date);
+                            }}
+                          >
+                            <Trash2 aria-label="Löschen" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* ---- Quick Correlation Preview ---- */}
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-medium">Korrelations-Insights</h2>
+            <Link
+              href="/correlations"
+              className="text-primary text-xs font-medium"
+            >
+              Alle ansehen →
+            </Link>
+          </div>
+
+          {correlationsQuery.isLoading ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="bg-card h-14 animate-pulse rounded-xl border"
+                />
+              ))}
+            </div>
+          ) : topCorrelations.length === 0 ? (
+            <div className="bg-card rounded-xl border p-4">
+              <p className="text-muted-foreground text-sm">
+                Noch nicht genug Daten für eine Korrelationsanalyse.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {topCorrelations.map((c, i) => (
+                <Link
+                  key={i}
+                  href="/correlations"
+                  className={cn(
+                    "bg-card flex items-center justify-between rounded-xl border p-3",
+                  )}
+                >
+                  <div>
+                    <p className="text-sm font-medium">
+                      {c.metricA} {c.metricB}
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      r = {fmtNum(c.rValue, 2)} ·{" "}
+                      {c.direction === "positive"
+                        ? "↑"
+                        : c.direction === "negative"
+                          ? "↓"
+                          : "→"}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-xs font-medium",
+                      c.strength === "strong"
+                        ? "bg-good/20 text-good"
+                        : c.strength === "moderate"
+                          ? "bg-caution/20 text-caution"
+                          : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {strengthLabel(c.strength)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </PageShell>
   );
 }

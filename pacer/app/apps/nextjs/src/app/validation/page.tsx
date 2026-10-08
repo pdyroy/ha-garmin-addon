@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 
 import { Button } from "@acme/ui/button";
 import { toast } from "@acme/ui/toast";
 
+import { Glyph } from "~/components/glyph";
 import { PageShell } from "~/components/page-shell";
-import { fmtDelta, fmtNum } from "~/lib/format-number";
+import { fmtDelta, fmtNum, parseDecimal } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -53,25 +54,25 @@ function deviationBadge(pct: number | null | undefined): React.ReactNode {
   const abs = Math.abs(pct);
   if (abs < 5)
     return (
-      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-        🟢 Ausgezeichnet ({fmtDelta(pct, 1)}%)
+      <span className="bg-good/10 text-good rounded-full px-2 py-0.5 text-xs font-medium">
+        Ausgezeichnet ({fmtDelta(pct, 1)}%)
       </span>
     );
   if (abs < 10)
     return (
-      <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">
-        🟡 Gut ({fmtDelta(pct, 1)}%)
+      <span className="bg-caution/10 text-caution rounded-full px-2 py-0.5 text-xs font-medium">
+        Gut ({fmtDelta(pct, 1)}%)
       </span>
     );
   if (abs < 15)
     return (
-      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700">
-        🟠 Mäßig ({fmtDelta(pct, 1)}%)
+      <span className="bg-elevated/10 text-elevated rounded-full px-2 py-0.5 text-xs font-medium">
+        Mäßig ({fmtDelta(pct, 1)}%)
       </span>
     );
   return (
-    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-      🔴 Schwach ({fmtDelta(pct, 1)}%)
+    <span className="bg-concern/10 text-concern rounded-full px-2 py-0.5 text-xs font-medium">
+      Schwach ({fmtDelta(pct, 1)}%)
     </span>
   );
 }
@@ -89,17 +90,17 @@ interface RvcRow {
 }
 
 const RVC_STATUS_STYLE: Record<RvcRow["status"], string> = {
-  match: "bg-green-100 text-green-700",
-  minor: "bg-yellow-100 text-yellow-700",
-  diverged: "bg-red-100 text-red-700",
+  match: "bg-good/10 text-good",
+  minor: "bg-caution/10 text-caution",
+  diverged: "bg-concern/10 text-concern",
   invalid: "bg-muted text-muted-foreground",
 };
 
 const RVC_STATUS_LABEL: Record<RvcRow["status"], string> = {
-  match: "🟢 Übereinstimmung",
-  minor: "🟡 Gering",
-  diverged: "🔴 Abweichend",
-  invalid: "⚪ Außerhalb des Bereichs",
+  match: "Übereinstimmung",
+  minor: "Gering",
+  diverged: "Abweichend",
+  invalid: "Außerhalb des Bereichs",
 };
 
 function RawVsComputedTable({
@@ -208,9 +209,10 @@ export default function ValidationPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const num = parseFloat(value);
-    if (isNaN(num)) return toast.error("Gib eine gültige Zahl ein");
-    const garminNum = garminValue ? parseFloat(garminValue) : undefined;
+    const num = parseDecimal(value);
+    const garminNum = parseDecimal(garminValue);
+    if (num == null || Number.isNaN(num) || Number.isNaN(garminNum))
+      return toast.error("Gib eine gültige Zahl ein, z. B. 52,4");
     createMutation.mutate({
       measurementType: selectedType,
       date,
@@ -233,9 +235,9 @@ export default function ValidationPage() {
 
   return (
     <PageShell density="data">
-      {/* Header (custom: pl-12 clears the fixed mobile hamburger button) */}
+      {/* Header */}
       <div className="mb-8">
-        <h1 className="pl-12 text-2xl font-bold">Datenvalidierung</h1>
+        <h1 className="page-title">Datenvalidierung</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Garmin-Schätzungen mit Referenzmessungen vergleichen
         </p>
@@ -258,9 +260,9 @@ export default function ValidationPage() {
             </div>
             <p className="text-muted-foreground mb-3 text-xs">
               Wie Pacers berechnete Metriken über die letzten 30 Tage mit den
-              Rohwerten von Garmin übereinstimmen. Große Abweichungen zeigen,
-              wo sich das Modell der Engine von Garmins unterscheidet —
-              nützlich für Vertrauen und Fehlersuche.
+              Rohwerten von Garmin übereinstimmen. Große Abweichungen zeigen, wo
+              sich das Modell der Engine von Garmins unterscheidet — nützlich
+              für Vertrauen und Fehlersuche.
             </p>
             <div className="space-y-4">
               <RawVsComputedTable
@@ -294,11 +296,13 @@ export default function ValidationPage() {
                   onClick={() => setSelectedType(t.key)}
                   className={`rounded-lg border p-2 text-center text-xs transition-colors ${
                     selectedType === t.key
-                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      ? "border-info bg-info/10 text-info"
                       : "border-border bg-card text-muted-foreground hover:border-border"
                   }`}
                 >
-                  <div className="text-lg">{t.emoji}</div>
+                  <div className="text-lg">
+                    <Glyph emoji={t.emoji} />
+                  </div>
                   <div className="mt-0.5 font-medium">{t.label}</div>
                 </button>
               ))}
@@ -314,7 +318,7 @@ export default function ValidationPage() {
                 value={date}
                 max={today()}
                 onChange={(e) => setDate(e.target.value)}
-                className="border-border w-full rounded-lg border px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className="border-border focus:border-info w-full rounded-lg border px-3 py-2 text-sm focus:outline-none"
               />
             </div>
 
@@ -325,12 +329,13 @@ export default function ValidationPage() {
                   Referenzwert
                 </label>
                 <input
-                  type="number"
-                  step="any"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
                   placeholder="z. B. 52,4"
-                  className="border-border w-full rounded-lg border px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  className="border-border focus:border-info w-full rounded-lg border px-3 py-2 text-sm focus:outline-none"
                 />
               </div>
               <div className="w-28">
@@ -352,12 +357,13 @@ export default function ValidationPage() {
                 </span>
               </label>
               <input
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
                 value={garminValue}
                 onChange={(e) => setGarminValue(e.target.value)}
                 placeholder={`Garmins ${unit}-Schätzung`}
-                className="border-border w-full rounded-lg border px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className="border-border focus:border-info w-full rounded-lg border px-3 py-2 text-sm focus:outline-none"
               />
             </div>
 
@@ -374,7 +380,7 @@ export default function ValidationPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 rows={2}
                 placeholder="Laborbedingungen, Protokoll, Kontext…"
-                className="border-border w-full resize-none rounded-lg border px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className="border-border focus:border-info w-full resize-none rounded-lg border px-3 py-2 text-sm focus:outline-none"
               />
             </div>
 
@@ -383,7 +389,9 @@ export default function ValidationPage() {
               disabled={createMutation.isPending || !value}
               className="w-full"
             >
-              {createMutation.isPending ? "Wird gespeichert…" : "Messung speichern"}
+              {createMutation.isPending
+                ? "Wird gespeichert…"
+                : "Messung speichern"}
             </Button>
           </form>
         </div>
@@ -404,7 +412,8 @@ export default function ValidationPage() {
                     className="flex items-center justify-between text-sm"
                   >
                     <span className="text-foreground">
-                      {typeInfo?.emoji} {typeInfo?.label ?? type}
+                      <Glyph emoji={typeInfo?.emoji} />{" "}
+                      {typeInfo?.label ?? type}
                       <span className="text-muted-foreground ml-1">
                         ({count} Messungen)
                       </span>
@@ -444,7 +453,9 @@ export default function ValidationPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1">
                         <div className="text-foreground flex items-center gap-1.5 text-sm font-medium">
-                          <span>{typeInfo?.emoji ?? "📐"}</span>
+                          <span>
+                            <Glyph emoji={typeInfo?.emoji} />
+                          </span>
                           <span>{typeInfo?.label ?? m.measurementType}</span>
                           <span className="text-muted-foreground">·</span>
                           <span className="text-muted-foreground">
@@ -475,7 +486,7 @@ export default function ValidationPage() {
                               onClick={() =>
                                 deleteMutation.mutate({ id: m.id })
                               }
-                              className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                              className="text-concern hover:bg-concern/10 rounded px-2 py-1 text-xs"
                             >
                               Bestätigen
                             </button>
@@ -489,10 +500,10 @@ export default function ValidationPage() {
                         ) : (
                           <button
                             onClick={() => setConfirmDelete(m.id)}
-                            className="text-muted-foreground hover:bg-muted rounded p-1 hover:text-red-500"
+                            className="text-muted-foreground hover:bg-muted hover:text-concern rounded p-1"
                             aria-label="Löschen"
                           >
-                            🗑️
+                            <Trash2 className="size-4" aria-hidden />
                           </button>
                         )}
                       </div>
@@ -504,8 +515,6 @@ export default function ValidationPage() {
           )}
         </div>
       </div>
-
-      <BottomNav />
     </PageShell>
   );
 }

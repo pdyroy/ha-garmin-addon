@@ -19,12 +19,11 @@ import {
 
 import { cn } from "@acme/ui";
 
-import { IngressLink as Link } from "~/app/_components/ingress-link";
+import { Glyph } from "~/components/glyph";
 import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 import { DateRangeSelector } from "../_components/date-range-selector";
 import { SectionHeader } from "../_components/info-button";
 
@@ -340,7 +339,7 @@ export default function SleepDashboard() {
     const slice = data.slice(-14);
     return slice.map((d) => {
       // Normalize bedtime: if after noon treat as same day, otherwise add 24h
-      // so e.g. 22:00 (1320 min) stays as is, and 01:00 (60 min) → 1500 min
+      // so e.g. 22:00 (1320 min) stays as is, and 01:00 (60 min) 1500 min
       let start = d.sleepStartTime;
       if (start != null && start < 720) start += 1440;
       return {
@@ -360,10 +359,10 @@ export default function SleepDashboard() {
     <PageShell density="data">
       <div className="space-y-6">
         {/* ================================================================ */}
-        {/* Header (own h1: pl-12 clears the fixed mobile hamburger button) */}
+        {/* Header */}
         {/* ================================================================ */}
         <div>
-          <h1 className="pl-12 text-2xl font-bold">Schlaf-Dashboard</h1>
+          <h1 className="page-title">Schlaf-Dashboard</h1>
           <p className="text-muted-foreground text-sm">
             Deine Schlaf-Insights &amp; dein Coaching
           </p>
@@ -430,7 +429,7 @@ export default function SleepDashboard() {
             </div>
             {coachData.insight && (
               <p className="text-muted-foreground mt-3 text-sm">
-                💡 {coachData.insight}
+                {coachData.insight}
               </p>
             )}
           </div>
@@ -889,8 +888,8 @@ export default function SleepDashboard() {
                       const wakeLabel =
                         d.wakeTime != null ? fmtClockTime(d.wakeTime) : "—";
 
-                      // For bar width: normalize bedtime (20:00-02:00 → 1200-1560)
-                      // and wake time (05:00-10:00 → 300-600) to percentage of
+                      // For bar width: normalize bedtime (20:00-02:00 1200-1560)
+                      // and wake time (05:00-10:00 300-600) to percentage of
                       // a 16-hour window from 8PM (1200) to 12PM (1920).
                       const windowStart = 1200; // 8 PM in minutes
                       const windowEnd = 1920; // 12 PM next day (8PM + 12h)
@@ -958,16 +957,7 @@ export default function SleepDashboard() {
             </>
           )}
         </div>
-
-        {/* ---- Bottom nav link ---- */}
-        <div className="pt-2 text-center">
-          <Link href="/" className="text-primary text-sm hover:underline">
-            ← Zurück zur Startseite
-          </Link>
-        </div>
       </div>
-
-      <BottomNav />
     </PageShell>
   );
 }
@@ -989,9 +979,7 @@ function StatCard({
 }) {
   return (
     <div className="bg-card rounded-xl border p-4 text-center">
-      <span className="text-lg" aria-hidden="true">
-        {icon}
-      </span>
+      <Glyph emoji={icon} className="text-muted-foreground mx-auto size-5" />
       <p className={cn("mt-1 text-2xl font-bold", valueClassName)}>{value}</p>
       <p className="text-muted-foreground text-xs">{label}</p>
     </div>

@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Watch } from "lucide-react";
 
 import { cn } from "@acme/ui";
 import { Button } from "@acme/ui/button";
 import { Input } from "@acme/ui/input";
 import { Label } from "@acme/ui/label";
+import { toast } from "@acme/ui/toast";
 
 import { PageShell } from "~/components/page-shell";
 import { VersionBadge } from "~/components/version-badge";
@@ -16,20 +18,20 @@ import {
   formatTimeInTz,
   useUserTimezone,
 } from "~/lib/format-date";
+import { decimalInputValue, parseDecimal } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 
 const HEALTH_CONDITIONS = [
-  { id: "asthma", label: "🫁 Asthma" },
-  { id: "hypertension", label: "❤️‍🩹 Bluthochdruck" },
-  { id: "diabetes_t1", label: "💉 Diabetes Typ 1" },
-  { id: "diabetes_t2", label: "🩺 Diabetes Typ 2" },
-  { id: "heart_condition", label: "🫀 Herzerkrankung" },
-  { id: "joint_issues", label: "🦴 Gelenkprobleme" },
-  { id: "back_issues", label: "🔙 Rückenprobleme" },
-  { id: "respiratory", label: "😮‍💨 Atemwegserkrankungen" },
-  { id: "thyroid", label: "🦋 Schilddrüsenerkrankung" },
-  { id: "anxiety_depression", label: "🧠 Angst/Depression" },
+  { id: "asthma", label: "Asthma" },
+  { id: "hypertension", label: "Bluthochdruck" },
+  { id: "diabetes_t1", label: "Diabetes Typ 1" },
+  { id: "diabetes_t2", label: "Diabetes Typ 2" },
+  { id: "heart_condition", label: "Herzerkrankung" },
+  { id: "joint_issues", label: "Gelenkprobleme" },
+  { id: "back_issues", label: "Rückenprobleme" },
+  { id: "respiratory", label: "Atemwegserkrankungen" },
+  { id: "thyroid", label: "Schilddrüsenerkrankung" },
+  { id: "anxiety_depression", label: "Angst/Depression" },
 ];
 
 const BODY_PARTS = [
@@ -137,8 +139,8 @@ function ProfileEditor() {
   useEffect(() => {
     if (profile) {
       setAge(profile.age?.toString() ?? "");
-      setMassKg(profile.massKg?.toString() ?? "");
-      setHeightCm(profile.heightCm?.toString() ?? "");
+      setMassKg(decimalInputValue(profile.massKg));
+      setHeightCm(decimalInputValue(profile.heightCm));
       setSex(profile.sex ?? "male");
     }
   }, [profile]);
@@ -157,9 +159,7 @@ function ProfileEditor() {
   if (isLoading) {
     return (
       <div className="bg-card space-y-3 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-          Athleten-Profil
-        </h2>
+        <h2 className="text-sm font-medium">Athleten-Profil</h2>
         <p className="text-muted-foreground text-sm">Profil wird geladen…</p>
       </div>
     );
@@ -169,9 +169,7 @@ function ProfileEditor() {
     return (
       <div className="bg-card space-y-3 rounded-2xl border p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-            Athleten-Profil
-          </h2>
+          <h2 className="text-sm font-medium">Athleten-Profil</h2>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
             Bearbeiten
           </Button>
@@ -189,11 +187,13 @@ function ProfileEditor() {
           </div>
           <div>
             <span className="text-muted-foreground">Gewicht:</span>{" "}
-            {profile?.massKg ? `${profile.massKg} kg` : "—"}
+            {profile?.massKg ? `${decimalInputValue(profile.massKg)} kg` : "—"}
           </div>
           <div>
             <span className="text-muted-foreground">Größe:</span>{" "}
-            {profile?.heightCm ? `${profile.heightCm} cm` : "—"}
+            {profile?.heightCm
+              ? `${decimalInputValue(profile.heightCm)} cm`
+              : "—"}
           </div>
         </div>
       </div>
@@ -202,9 +202,7 @@ function ProfileEditor() {
 
   return (
     <div className="bg-card space-y-3 rounded-2xl border p-4">
-      <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-        Athleten-Profil
-      </h2>
+      <h2 className="text-sm font-medium">Athleten-Profil</h2>
       <div className="grid-metrics">
         <div>
           <Label>Alter</Label>
@@ -236,7 +234,9 @@ function ProfileEditor() {
         <div>
           <Label>Gewicht (kg)</Label>
           <Input
-            type="number"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
             value={massKg}
             onChange={(e) => setMassKg(e.target.value)}
           />
@@ -244,7 +244,9 @@ function ProfileEditor() {
         <div>
           <Label>Größe (cm)</Label>
           <Input
-            type="number"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
             value={heightCm}
             onChange={(e) => setHeightCm(e.target.value)}
           />
@@ -254,15 +256,21 @@ function ProfileEditor() {
         <Button
           size="sm"
           disabled={upsertProfile.isPending}
-          onClick={() =>
+          onClick={() => {
+            const mass = parseDecimal(massKg);
+            const height = parseDecimal(heightCm);
+            if (Number.isNaN(mass) || Number.isNaN(height)) {
+              toast.error("Gewicht und Größe als Zahl eingeben, z. B. 72,5");
+              return;
+            }
             upsertProfile.mutate({
               userId: "current-user",
               age: age ? parseInt(age) : null,
               sex: sex as "male" | "female" | "other",
-              massKg: massKg ? parseFloat(massKg) : null,
-              heightCm: heightCm ? parseFloat(heightCm) : null,
-            })
-          }
+              massKg: mass,
+              heightCm: height,
+            });
+          }}
         >
           {upsertProfile.isPending ? "Wird gespeichert…" : "Speichern"}
         </Button>
@@ -323,9 +331,7 @@ function HealthProfile() {
     return (
       <div className="bg-card space-y-3 rounded-2xl border p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-            Gesundheit & Sicherheit
-          </h2>
+          <h2 className="text-sm font-medium">Gesundheit & Sicherheit</h2>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
             {hasAny ? "Bearbeiten" : "Hinzufügen"}
           </Button>
@@ -380,9 +386,7 @@ function HealthProfile() {
 
   return (
     <div className="bg-card space-y-4 rounded-2xl border p-4">
-      <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-        Gesundheit & Sicherheit
-      </h2>
+      <h2 className="text-sm font-medium">Gesundheit & Sicherheit</h2>
 
       {/* Conditions */}
       <div>
@@ -435,7 +439,7 @@ function HealthProfile() {
                 className={cn(
                   "rounded-full border px-2 py-1 text-xs transition-colors",
                   existing
-                    ? "border-amber-500 bg-amber-500/10 font-medium text-amber-600"
+                    ? "border-caution bg-caution/10 text-caution font-medium"
                     : "text-muted-foreground hover:border-foreground/30",
                 )}
               >
@@ -470,10 +474,10 @@ function HealthProfile() {
                       "rounded border px-2 py-0.5",
                       injury.severity === sev
                         ? sev === "mild"
-                          ? "border-green-500 bg-green-500/10 text-green-700"
+                          ? "border-good bg-good/10 text-good"
                           : sev === "moderate"
-                            ? "border-amber-500 bg-amber-500/10 text-amber-700"
-                            : "border-red-500 bg-red-500/10 text-red-700"
+                            ? "border-caution bg-caution/10 text-caution"
+                            : "border-concern bg-concern/10 text-concern"
                         : "text-muted-foreground",
                     )}
                   >
@@ -527,11 +531,11 @@ function HealthProfile() {
       </div>
 
       <p className="text-muted-foreground text-xs italic">
-        💡 Alle Gesundheitsinformationen werden lokal gespeichert und dienen nur
+        Alle Gesundheitsinformationen werden lokal gespeichert und dienen nur
         einem sicheren KI-Coaching.
       </p>
-      <p className="text-xs text-amber-700 dark:text-amber-400">
-        ⚠️ Kein Ersatz für professionelle medizinische Beratung. Wende dich für
+      <p className="text-caution text-xs">
+        Kein Ersatz für professionelle medizinische Beratung. Wende dich für
         eine individuelle Einschätzung an eine qualifizierte Ärztin oder einen
         qualifizierten Arzt.
       </p>
@@ -593,9 +597,7 @@ function AudienceSettings() {
 
   return (
     <div className="bg-card space-y-3 rounded-2xl border p-4">
-      <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-        Umfang der Oberfläche
-      </h2>
+      <h2 className="text-sm font-medium">Umfang der Oberfläche</h2>
       <div className="space-y-2">
         {AUDIENCE_OPTIONS.map((option) => {
           const active = current === option.value;
@@ -657,9 +659,7 @@ function TimezoneSettings() {
 
   return (
     <div className="bg-card space-y-3 rounded-2xl border p-4">
-      <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-        Zeitzone
-      </h2>
+      <h2 className="text-sm font-medium">Zeitzone</h2>
       <p className="text-sm">
         <span className="text-muted-foreground">Aktuell:</span>{" "}
         {formatTimezoneLabel(currentTimezone)}
@@ -706,7 +706,7 @@ function TimezoneSettings() {
         </Button>
       </div>
       {!timezones.includes(selectedTimezone) ? (
-        <p className="text-xs text-red-500">
+        <p className="text-concern text-xs">
           Wähle eine gültige IANA-Zeitzone.
         </p>
       ) : null}
@@ -998,9 +998,7 @@ function GarminConnection() {
   if (loading) {
     return (
       <div className="bg-card space-y-3 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-          Garmin-Verbindung
-        </h2>
+        <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
         <p className="text-muted-foreground text-sm">
           Verbindung wird geprüft… {debugUrl && `(${debugUrl})`}
         </p>
@@ -1012,12 +1010,10 @@ function GarminConnection() {
   if (status?.connected) {
     return (
       <div className="bg-card space-y-3 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-          Garmin-Verbindung
-        </h2>
+        <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/10">
-            <span className="text-lg">⌚</span>
+          <div className="bg-good/10 flex h-10 w-10 items-center justify-center rounded-full">
+            <Watch className="size-5" aria-hidden />
           </div>
           <div>
             <p className="text-sm font-medium">Garmin Connect</p>
@@ -1082,9 +1078,7 @@ function GarminConnection() {
             disabled={triggeringSyncState}
             className="mt-2"
           >
-            {triggeringSyncState
-              ? "Wird gestartet …"
-              : "🔄 Jetzt synchronisieren"}
+            {triggeringSyncState ? "Wird gestartet …" : "Jetzt synchronisieren"}
           </Button>
         )}
         <Button
@@ -1092,9 +1086,9 @@ function GarminConnection() {
           onClick={handleRecompute}
           disabled={recomputing || !status?.connected}
         >
-          {recomputing ? "Wird berechnet …" : "🔄 Metriken neu berechnen"}
+          {recomputing ? "Wird berechnet …" : "Metriken neu berechnen"}
         </Button>
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {error && <p className="text-concern text-xs">{error}</p>}
         <Button
           variant="outline"
           size="sm"
@@ -1111,9 +1105,7 @@ function GarminConnection() {
   if (showMfa) {
     return (
       <div className="bg-card space-y-3 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-          Garmin-Verbindung
-        </h2>
+        <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
         <p className="text-sm">
           Ein Bestätigungscode wurde an dein Gerät gesendet. Gib ihn unten ein.
         </p>
@@ -1128,7 +1120,7 @@ function GarminConnection() {
             className="border-input bg-background w-full rounded-lg border px-3 py-2 text-sm"
             required
           />
-          {error && <p className="text-xs text-red-500">{error}</p>}
+          {error && <p className="text-concern text-xs">{error}</p>}
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={submitting}>
               {submitting ? "Wird überprüft …" : "Bestätigen"}
@@ -1154,12 +1146,10 @@ function GarminConnection() {
   // Disconnected — login form
   return (
     <div className="bg-card space-y-3 rounded-2xl border p-4">
-      <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-        Garmin-Verbindung
-      </h2>
+      <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10">
-          <span className="text-lg">⌚</span>
+        <div className="bg-concern/10 flex h-10 w-10 items-center justify-center rounded-full">
+          <Watch className="size-5" aria-hidden />
         </div>
         <div>
           <p className="text-sm font-medium">Garmin Connect</p>
@@ -1185,7 +1175,7 @@ function GarminConnection() {
           className="border-input bg-background w-full rounded-lg border px-3 py-2 text-sm"
           required
         />
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {error && <p className="text-concern text-xs">{error}</p>}
         <Button type="submit" size="sm" disabled={submitting}>
           {submitting ? "Wird verbunden …" : "Verbinden"}
         </Button>
@@ -1200,7 +1190,7 @@ export default function SettingsPage() {
 
   return (
     <PageShell density="reading">
-      <h1 className="pl-12 text-2xl font-bold">Einstellungen</h1>
+      <h1 className="page-title">Einstellungen</h1>
 
       <div className="mt-6 space-y-6">
         {/* Athlete Profile */}
@@ -1220,17 +1210,15 @@ export default function SettingsPage() {
 
         {/* Data & Privacy */}
         <div className="bg-card space-y-3 rounded-2xl border p-4">
-          <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
-            Daten & Datenschutz
-          </h2>
+          <h2 className="text-sm font-medium">Daten & Datenschutz</h2>
           <p className="text-muted-foreground text-xs">
             Deine Garmin-Daten werden sicher gespeichert und ausschließlich zur
             Berechnung deines Readiness-Werts und deiner Trainingsempfehlungen
             genutzt. Wir geben deine Daten niemals weiter.
           </p>
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-            <p className="text-xs text-amber-700 dark:text-amber-400">
-              <strong>⚠️ Medizinischer Hinweis:</strong> Pacer liefert
+          <div className="border-caution/30 bg-caution/5 rounded-lg border p-3">
+            <p className="text-caution text-xs">
+              <strong>Medizinischer Hinweis:</strong> Pacer liefert
               KI-generierte Trainingshinweise und ersetzt keine professionelle
               medizinische Beratung, Diagnose oder Behandlung. Konsultiere vor
               Beginn oder Änderung eines Trainingsprogramms immer eine
@@ -1244,8 +1232,6 @@ export default function SettingsPage() {
           <VersionBadge version={version} buildTime={buildTime} fullText />
         </div>
       </div>
-
-      <BottomNav />
     </PageShell>
   );
 }

@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Star, Trash2, X } from "lucide-react";
 
 import { cn } from "@acme/ui";
 import { Button } from "@acme/ui/button";
 import { toast } from "@acme/ui/toast";
 
+import { Glyph } from "~/components/glyph";
+import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { useTRPC } from "~/trpc/react";
-import { PageShell } from "~/components/page-shell";
-import { BottomNav } from "../_components/bottom-nav";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -146,250 +147,254 @@ export default function InterventionsPage() {
     <PageShell density="reading">
       {/* ---- Header ---- */}
       <div className="mb-6">
-        <h1 className="text-xl font-bold">Maßnahmen</h1>
+        <h1 className="page-title">Maßnahmen</h1>
         <p className="text-muted-foreground text-sm">
           Erfasse, was du ausprobierst und was wirkt
         </p>
       </div>
 
       <div className="space-y-6">
-      {/* ---- Log Form ---- */}
-      <div className="bg-card space-y-4 rounded-2xl border p-4">
-        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-          Maßnahme protokollieren
-        </h2>
+        {/* ---- Log Form ---- */}
+        <div className="bg-card space-y-4 rounded-2xl border p-4">
+          <h2 className="text-sm font-medium">Maßnahme protokollieren</h2>
 
-        {/* Date */}
-        <div className="space-y-1.5">
-          <label className="text-muted-foreground text-xs font-medium">
-            Datum
-          </label>
-          <input
-            type="date"
-            value={date}
-            max={toDateStr(new Date())}
-            onChange={(e) => setDate(e.target.value)}
-            className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-          />
-        </div>
-
-        {/* Type grid */}
-        <div className="space-y-2">
-          <p className="text-muted-foreground text-xs font-medium">Art</p>
-          <div className="grid-metrics">
-            {INTERVENTION_TYPES.map((t) => (
-              <button
-                key={t.key}
-                onClick={() =>
-                  setSelectedType(selectedType === t.key ? null : t.key)
-                }
-                className={cn(
-                  "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-all",
-                  selectedType === t.key
-                    ? "border-primary/50 bg-primary/20 text-primary"
-                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
-                )}
-              >
-                <span className="text-base">{t.emoji}</span>
-                <span className="text-xs font-medium">{t.label}</span>
-              </button>
-            ))}
+          {/* Date */}
+          <div className="space-y-1.5">
+            <label className="text-muted-foreground text-xs font-medium">
+              Datum
+            </label>
+            <input
+              type="date"
+              value={date}
+              max={toDateStr(new Date())}
+              onChange={(e) => setDate(e.target.value)}
+              className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+            />
           </div>
-        </div>
 
-        {/* Description */}
-        <div className="space-y-1.5">
-          <label className="text-muted-foreground text-xs font-medium">
-            Beschreibung (optional)
-          </label>
-          <textarea
-            rows={2}
-            placeholder="z. B. 10 Min. Eisbad nach dem langen Lauf …"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border p-2.5 text-sm placeholder:text-muted-foreground focus:ring-2 focus:outline-none"
-          />
-        </div>
-
-        <Button
-          className="w-full"
-          onClick={handleSave}
-          disabled={createMutation.isPending || !selectedType}
-        >
-          {createMutation.isPending ? "Wird gespeichert…" : "Maßnahme protokollieren"}
-        </Button>
-      </div>
-
-      {/* ---- History ---- */}
-      <div>
-        <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wider uppercase">
-          Verlauf
-        </h2>
-
-        {listQuery.isLoading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="bg-card h-20 animate-pulse rounded-xl border"
-              />
-            ))}
-          </div>
-        ) : !listQuery.data?.length ? (
-          <div className="bg-card rounded-xl border p-4">
-            <p className="text-muted-foreground text-sm">
-              Noch keine Maßnahmen protokolliert.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {listQuery.data.map((item) => {
-              const typeInfo = getTypeInfo(item.type);
-              const isEditingThis = editingOutcome === item.id;
-
-              return (
-                <div
-                  key={item.id}
-                  className="bg-card space-y-3 rounded-2xl border p-4"
-                >
-                  {/* Header row */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl">{typeInfo.emoji}</span>
-                      <div>
-                        <p className="text-sm font-semibold">
-                          {typeInfo.label}
-                        </p>
-                        <p className="text-muted-foreground text-xs">
-                          {fmtDate(item.date, timezone)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Delete */}
-                    {deleteConfirm === item.id ? (
-                      <div className="flex gap-1">
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => deleteMutation.mutate({ id: item.id })}
-                          disabled={deleteMutation.isPending}
-                        >
-                          Bestätigen
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => setDeleteConfirm(null)}
-                        >
-                          ✕
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground h-7 px-2 text-xs hover:text-red-400"
-                        onClick={() => setDeleteConfirm(item.id)}
-                      >
-                        🗑
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* Description */}
-                  {item.description && (
-                    <p className="text-muted-foreground text-xs">
-                      {item.description}
-                    </p>
+          {/* Type grid */}
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-xs font-medium">Art</p>
+            <div className="grid-metrics">
+              {INTERVENTION_TYPES.map((t) => (
+                <button
+                  key={t.key}
+                  onClick={() =>
+                    setSelectedType(selectedType === t.key ? null : t.key)
+                  }
+                  className={cn(
+                    "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-all",
+                    selectedType === t.key
+                      ? "border-primary/50 bg-primary/20 text-primary"
+                      : "bg-secondary/50 text-muted-foreground hover:bg-secondary border-transparent",
                   )}
+                >
+                  <span className="text-base">
+                    <Glyph emoji={t.emoji} />
+                  </span>
+                  <span className="text-xs font-medium">{t.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-                  {/* Effectiveness stars */}
-                  <div className="flex items-center gap-1">
-                    <span className="text-muted-foreground mr-1 text-xs">
-                      Wirksamkeit:
-                    </span>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        onClick={() => handleRating(item.id, star)}
-                        className={cn(
-                          "text-lg transition-opacity",
-                          (item.effectivenessRating ?? 0) >= star
-                            ? "opacity-100"
-                            : "opacity-30 hover:opacity-60",
-                        )}
-                      >
-                        ⭐
-                      </button>
-                    ))}
-                    {item.effectivenessRating && (
-                      <span className="text-muted-foreground ml-1 text-xs">
-                        {item.effectivenessRating}/5
-                      </span>
-                    )}
-                  </div>
+          {/* Description */}
+          <div className="space-y-1.5">
+            <label className="text-muted-foreground text-xs font-medium">
+              Beschreibung (optional)
+            </label>
+            <textarea
+              rows={2}
+              placeholder="z. B. 10 Min. Eisbad nach dem langen Lauf …"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="bg-secondary/50 border-border focus:ring-primary/40 placeholder:text-muted-foreground w-full rounded-xl border p-2.5 text-sm focus:ring-2 focus:outline-none"
+            />
+          </div>
 
-                  {/* Outcome notes */}
-                  {isEditingThis ? (
-                    <div className="space-y-2">
-                      <textarea
-                        rows={2}
-                        autoFocus
-                        value={outcomeText}
-                        onChange={(e) => setOutcomeText(e.target.value)}
-                        placeholder="Hat es geholfen? Was hat sich verändert?"
-                        className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border p-2.5 text-xs focus:ring-2 focus:outline-none"
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="h-7 px-3 text-xs"
-                          onClick={() => saveOutcome(item.id)}
-                          disabled={updateMutation.isPending}
-                        >
-                          Speichern
-                        </Button>
+          <Button
+            className="w-full"
+            onClick={handleSave}
+            disabled={createMutation.isPending || !selectedType}
+          >
+            {createMutation.isPending
+              ? "Wird gespeichert…"
+              : "Maßnahme protokollieren"}
+          </Button>
+        </div>
+
+        {/* ---- History ---- */}
+        <div>
+          <h2 className="mb-3 text-sm font-medium">Verlauf</h2>
+
+          {listQuery.isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="bg-card h-20 animate-pulse rounded-xl border"
+                />
+              ))}
+            </div>
+          ) : !listQuery.data?.length ? (
+            <div className="bg-card rounded-xl border p-4">
+              <p className="text-muted-foreground text-sm">
+                Noch keine Maßnahmen protokolliert.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {listQuery.data.map((item) => {
+                const typeInfo = getTypeInfo(item.type);
+                const isEditingThis = editingOutcome === item.id;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-card space-y-3 rounded-2xl border p-4"
+                  >
+                    {/* Header row */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">
+                          <Glyph emoji={typeInfo.emoji} />
+                        </span>
+                        <div>
+                          <p className="text-sm font-semibold">
+                            {typeInfo.label}
+                          </p>
+                          <p className="text-muted-foreground text-xs">
+                            {fmtDate(item.date, timezone)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Delete */}
+                      {deleteConfirm === item.id ? (
+                        <div className="flex gap-1">
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() =>
+                              deleteMutation.mutate({ id: item.id })
+                            }
+                            disabled={deleteMutation.isPending}
+                          >
+                            Bestätigen
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => setDeleteConfirm(null)}
+                          >
+                            <X aria-label="Abbrechen" />
+                          </Button>
+                        </div>
+                      ) : (
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => setEditingOutcome(null)}
+                          className="text-muted-foreground hover:text-concern h-7 px-2 text-xs"
+                          onClick={() => setDeleteConfirm(item.id)}
                         >
-                          Abbrechen
+                          <Trash2 aria-label="Löschen" />
                         </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() =>
-                        startOutcomeEdit(item.id, item.outcomeNotes ?? null)
-                      }
-                      className="w-full text-left"
-                    >
-                      {item.outcomeNotes ? (
-                        <p className="text-muted-foreground bg-secondary/30 rounded-lg p-2 text-xs">
-                          {item.outcomeNotes}
-                        </p>
-                      ) : (
-                        <p className="text-muted-foreground/50 text-xs italic">
-                          + Ergebnisnotizen hinzufügen
-                        </p>
                       )}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                    </div>
 
-      </div>
+                    {/* Description */}
+                    {item.description && (
+                      <p className="text-muted-foreground text-xs">
+                        {item.description}
+                      </p>
+                    )}
 
-      <BottomNav />
+                    {/* Effectiveness stars */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-muted-foreground mr-1 text-xs">
+                        Wirksamkeit:
+                      </span>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          onClick={() => handleRating(item.id, star)}
+                          className={cn(
+                            "text-lg transition-opacity",
+                            (item.effectivenessRating ?? 0) >= star
+                              ? "opacity-100"
+                              : "opacity-30 hover:opacity-60",
+                          )}
+                        >
+                          <Star
+                            className="text-caution size-5 fill-current"
+                            aria-hidden
+                          />
+                        </button>
+                      ))}
+                      {item.effectivenessRating && (
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          {item.effectivenessRating}/5
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Outcome notes */}
+                    {isEditingThis ? (
+                      <div className="space-y-2">
+                        <textarea
+                          rows={2}
+                          autoFocus
+                          value={outcomeText}
+                          onChange={(e) => setOutcomeText(e.target.value)}
+                          placeholder="Hat es geholfen? Was hat sich verändert?"
+                          className="bg-secondary/50 border-border focus:ring-primary/40 w-full rounded-xl border p-2.5 text-xs focus:ring-2 focus:outline-none"
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            className="h-7 px-3 text-xs"
+                            onClick={() => saveOutcome(item.id)}
+                            disabled={updateMutation.isPending}
+                          >
+                            Speichern
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => setEditingOutcome(null)}
+                          >
+                            Abbrechen
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() =>
+                          startOutcomeEdit(item.id, item.outcomeNotes ?? null)
+                        }
+                        className="w-full text-left"
+                      >
+                        {item.outcomeNotes ? (
+                          <p className="text-muted-foreground bg-secondary/30 rounded-lg p-2 text-xs">
+                            {item.outcomeNotes}
+                          </p>
+                        ) : (
+                          <p className="text-muted-foreground/50 text-xs italic">
+                            + Ergebnisnotizen hinzufügen
+                          </p>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     </PageShell>
   );
 }

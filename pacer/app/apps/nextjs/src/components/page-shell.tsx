@@ -14,7 +14,9 @@ const DENSITY_STYLES = {
 interface PageShellProps {
   density: keyof typeof DENSITY_STYLES;
   title?: string;
-  description?: string;
+  description?: ReactNode;
+  /** Right-aligned beside the title: a status badge, a range picker. */
+  actions?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -30,6 +32,7 @@ export function PageShell({
   density,
   title,
   description,
+  actions,
   children,
   className,
 }: PageShellProps) {
@@ -51,15 +54,20 @@ export function PageShell({
     >
       <div className={cn("mx-auto", DENSITY_STYLES[density])}>
         <SectionTabs />
-        {(title ?? description) && (
-          <div className="mb-8">
-            {title && <h1 className="text-2xl font-bold">{title}</h1>}
-            {description && (
-              <p className="text-muted-foreground mt-1 text-sm">
-                {description}
-              </p>
+        {(title ?? description ?? actions) && (
+          <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              {title && <h1 className="page-title">{title}</h1>}
+              {description && (
+                <p className="text-muted-foreground mt-1 text-sm text-pretty">
+                  {description}
+                </p>
+              )}
+            </div>
+            {actions && (
+              <div className="flex shrink-0 items-center gap-2">{actions}</div>
             )}
-          </div>
+          </header>
         )}
         {children}
       </div>

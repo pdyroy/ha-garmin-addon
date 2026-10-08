@@ -15,11 +15,12 @@ import {
 
 import { cn } from "@acme/ui";
 
+import { Glyph } from "~/components/glyph";
 import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtDelta, fmtNum } from "~/lib/format-number";
+import { TRAINING_STATUS } from "~/lib/training-status";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 import { DateRangeSelector } from "../_components/date-range-selector";
 import { SectionHeader } from "../_components/info-button";
 import { LoadForecastCard } from "../_components/load-forecast-card";
@@ -33,28 +34,18 @@ const TREND_BADGE: Record<
   improving: {
     icon: "↑",
     label: "Steigend",
-    cls: "bg-green-500/20 text-green-400",
+    cls: "bg-good/20 text-good",
   },
   stable: {
     icon: "→",
     label: "Stabil",
-    cls: "bg-yellow-500/20 text-yellow-400",
+    cls: "bg-caution/20 text-caution",
   },
   declining: {
     icon: "↓",
     label: "Sinkend",
-    cls: "bg-red-500/20 text-red-400",
+    cls: "bg-concern/20 text-concern",
   },
-};
-
-const STATUS_COLORS: Record<string, string> = {
-  productive: "bg-green-500/20 text-green-400",
-  maintaining: "bg-yellow-500/20 text-yellow-400",
-  detraining: "bg-red-500/20 text-red-400",
-  overreaching: "bg-orange-500/20 text-orange-400",
-  peaking: "bg-blue-500/20 text-blue-400",
-  recovery: "bg-purple-500/20 text-purple-400",
-  unproductive: "bg-red-500/20 text-red-400",
 };
 
 const DISTANCE_LABELS: Record<string, string> = {
@@ -87,15 +78,15 @@ function classifyVO2max(vo2max: number, ageGroup = "30-39"): string {
 function classificationColor(classification: string): string {
   switch (classification) {
     case "Hervorragend":
-      return "text-blue-400";
+      return "text-info";
     case "Sehr gut":
-      return "text-green-400";
+      return "text-good";
     case "Gut":
-      return "text-emerald-400";
+      return "text-good";
     case "Mittelmäßig":
-      return "text-yellow-400";
+      return "text-caution";
     case "Schwach":
-      return "text-red-400";
+      return "text-concern";
     default:
       return "text-muted-foreground";
   }
@@ -384,7 +375,7 @@ export default function FitnessPage() {
         {/* ── Header ── */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="pl-12 text-2xl font-bold">Fitness &amp; Leistung</h1>
+            <h1 className="page-title">Fitness &amp; Leistung</h1>
             <p className="text-muted-foreground text-sm">
               VO2max &amp; Rennprognosen
             </p>
@@ -396,7 +387,7 @@ export default function FitnessPage() {
                 trendInfo.cls,
               )}
             >
-              {trendInfo.icon} {trendInfo.label}
+              <Glyph emoji={trendInfo.icon} /> {trendInfo.label}
             </span>
           )}
         </div>
@@ -412,14 +403,12 @@ export default function FitnessPage() {
           </div>
         ) : latestVO2max ? (
           <div className="bg-card rounded-2xl border p-6 text-center">
-            <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-              Aktueller VO2max
-            </p>
-            <p className="mt-1 text-5xl font-bold text-blue-400">
+            <p className="text-sm font-medium">Aktueller VO2max</p>
+            <p className="text-info mt-1 text-5xl font-bold">
               {fmtNum(latestVO2max.value, 1)}
             </p>
             <p className="text-muted-foreground mt-1 text-sm">ml/kg/min</p>
-            <p className="text-muted-foreground mt-1 text-[10px] tracking-wider uppercase">
+            <p className="text-muted-foreground mt-1 text-xs">
               via{" "}
               {latestVO2max.source === "garmin_official"
                 ? "Garmin Firstbeat"
@@ -473,10 +462,10 @@ export default function FitnessPage() {
                 className={cn(
                   "text-5xl font-bold",
                   fitnessAge.deltaYears <= -5
-                    ? "text-green-400"
+                    ? "text-good"
                     : fitnessAge.deltaYears >= 5
-                      ? "text-red-400"
-                      : "text-yellow-400",
+                      ? "text-concern"
+                      : "text-caution",
                 )}
               >
                 {fitnessAge.clamped ? "≤" : ""}
@@ -541,8 +530,16 @@ export default function FitnessPage() {
               >
                 <defs>
                   <linearGradient id="garminFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                    <stop
+                      offset="5%"
+                      stopColor="var(--info)"
+                      stopOpacity={0.4}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--info)"
+                      stopOpacity={0}
+                    />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -573,17 +570,17 @@ export default function FitnessPage() {
                   isAnimationActive={false}
                   type="monotone"
                   dataKey="value"
-                  stroke="#3b82f6"
+                  stroke="var(--info)"
                   fill="url(#garminFill)"
                   strokeWidth={2}
                   name="Garmin VO2max"
-                  dot={{ fill: "#3b82f6", r: 3 }}
+                  dot={{ fill: "var(--info)", r: 3 }}
                 />
                 {garminTrendlineData.length > 0 && (
                   <Line
                     type="monotone"
                     dataKey="trendline"
-                    stroke="#94a3b8"
+                    stroke="var(--muted-foreground)"
                     strokeWidth={1.5}
                     strokeDasharray="6 3"
                     dot={false}
@@ -626,8 +623,16 @@ export default function FitnessPage() {
               >
                 <defs>
                   <linearGradient id="uthFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                    <stop
+                      offset="5%"
+                      stopColor="var(--caution)"
+                      stopOpacity={0.4}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--caution)"
+                      stopOpacity={0}
+                    />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -658,17 +663,17 @@ export default function FitnessPage() {
                   isAnimationActive={false}
                   type="monotone"
                   dataKey="value"
-                  stroke="#f59e0b"
+                  stroke="var(--caution)"
                   fill="url(#uthFill)"
                   strokeWidth={2}
                   name="UTH-Schätzung"
-                  dot={{ fill: "#f59e0b", r: 3 }}
+                  dot={{ fill: "var(--caution)", r: 3 }}
                 />
                 {uthTrendlineData.length > 0 && (
                   <Line
                     type="monotone"
                     dataKey="trendline"
-                    stroke="#94a3b8"
+                    stroke="var(--muted-foreground)"
                     strokeWidth={1.5}
                     strokeDasharray="6 3"
                     dot={false}
@@ -701,8 +706,16 @@ export default function FitnessPage() {
                 >
                   <defs>
                     <linearGradient id="vo2Fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                      <stop
+                        offset="5%"
+                        stopColor="var(--info)"
+                        stopOpacity={0.4}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor="var(--info)"
+                        stopOpacity={0}
+                      />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -740,17 +753,17 @@ export default function FitnessPage() {
                     isAnimationActive={false}
                     type="monotone"
                     dataKey="value"
-                    stroke="#3b82f6"
+                    stroke="var(--info)"
                     fill="url(#vo2Fill)"
                     strokeWidth={2}
                     name="VO2max"
-                    dot={{ fill: "#3b82f6", r: 3 }}
+                    dot={{ fill: "var(--info)", r: 3 }}
                   />
                   {trendlineData.length > 0 && (
                     <Line
                       type="monotone"
                       dataKey="trendline"
-                      stroke="#94a3b8"
+                      stroke="var(--muted-foreground)"
                       strokeWidth={1.5}
                       strokeDasharray="6 3"
                       dot={false}
@@ -772,16 +785,16 @@ export default function FitnessPage() {
             />
             <p className="text-sm">
               Dein VO2max von{" "}
-              <span className="font-bold text-blue-400">
+              <span className="text-info font-bold">
                 {fmtNum(latestVO2max.value, 1)}
               </span>{" "}
               bringt dich in die{" "}
               {topPercent <= 50 ? (
-                <span className="font-bold text-green-400">
+                <span className="text-good font-bold">
                   besten {topPercent} %
                 </span>
               ) : (
-                <span className="font-bold text-amber-400">
+                <span className="text-caution font-bold">
                   schlechtesten {100 - topPercent} %
                 </span>
               )}{" "}
@@ -790,15 +803,15 @@ export default function FitnessPage() {
             {/* Reference scale */}
             <div className="mt-3 flex gap-1">
               {[
-                { label: "Schwach", cls: "bg-red-500/30", range: "<33" },
+                { label: "Schwach", cls: "bg-concern/30", range: "<33" },
                 {
                   label: "Mittelmäßig",
-                  cls: "bg-yellow-500/30",
+                  cls: "bg-caution/30",
                   range: "33-36",
                 },
-                { label: "Gut", cls: "bg-emerald-500/30", range: "37-41" },
-                { label: "Sehr gut", cls: "bg-green-500/30", range: "42-46" },
-                { label: "Hervorragend", cls: "bg-blue-500/30", range: ">46" },
+                { label: "Gut", cls: "bg-good/30", range: "37-41" },
+                { label: "Sehr gut", cls: "bg-good/30", range: "42-46" },
+                { label: "Hervorragend", cls: "bg-info/30", range: ">46" },
               ].map((tier) => (
                 <div
                   key={tier.label}
@@ -841,7 +854,7 @@ export default function FitnessPage() {
             <>
               <p className="text-muted-foreground mb-3 text-xs">
                 Basierend auf VO2max:{" "}
-                <span className="font-semibold text-blue-400">
+                <span className="text-info font-semibold">
                   {fmtNum(racePredictions.data[0]?.vo2maxUsed, 1)}
                 </span>
                 <span className="text-muted-foreground ml-2">
@@ -901,7 +914,7 @@ export default function FitnessPage() {
                     <p
                       className={cn(
                         "text-xs font-medium",
-                        r.diff > 0 ? "text-red-400" : "text-green-400",
+                        r.diff > 0 ? "text-concern" : "text-good",
                       )}
                       title="Differenz zwischen deiner tatsächlichen Zielzeit und der VO2max-basierten Prognose. Positiv bedeutet langsamer als prognostiziert; negativ bedeutet schneller."
                       aria-label={`${r.diffFmt} gegenüber Prognose ${r.predicted}. Positiv bedeutet langsamer als prognostiziert; negativ bedeutet schneller.`}
@@ -927,25 +940,25 @@ export default function FitnessPage() {
               {[
                 {
                   label: "Easy",
-                  emoji: "🟦",
+                  dot: "bg-info",
                   fraction: 0.63,
                   info: "60-65 % VO2max",
                 },
                 {
                   label: "Marathon",
-                  emoji: "🟩",
+                  dot: "bg-good",
                   fraction: 0.83,
                   info: "83 % VO2max",
                 },
                 {
                   label: "Threshold",
-                  emoji: "🟨",
+                  dot: "bg-caution",
                   fraction: 0.9,
                   info: "88-92 % VO2max",
                 },
                 {
                   label: "Intervall",
-                  emoji: "🟥",
+                  dot: "bg-concern",
                   fraction: 0.975,
                   info: "95-100 % VO2max",
                 },
@@ -955,8 +968,12 @@ export default function FitnessPage() {
                   className="bg-muted/50 flex items-center justify-between rounded-xl px-4 py-2.5"
                 >
                   <div>
-                    <p className="text-sm font-semibold">
-                      {zone.emoji} {zone.label}
+                    <p className="flex items-center gap-2 text-sm font-medium">
+                      <span
+                        aria-hidden
+                        className={cn("size-2 rounded-full", zone.dot)}
+                      />
+                      {zone.label}
                     </p>
                     <p className="text-muted-foreground text-xs">{zone.info}</p>
                   </div>
@@ -984,10 +1001,10 @@ export default function FitnessPage() {
                     className={cn(
                       "h-full rounded-full transition-all",
                       runningShape >= 75
-                        ? "bg-green-500"
+                        ? "bg-good"
                         : runningShape >= 50
-                          ? "bg-yellow-500"
-                          : "bg-red-500",
+                          ? "bg-caution"
+                          : "bg-concern",
                     )}
                     style={{ width: `${runningShape}%` }}
                   />
@@ -1000,10 +1017,10 @@ export default function FitnessPage() {
                 className={cn(
                   "text-center text-sm font-semibold",
                   runningShape >= 75
-                    ? "text-green-400"
+                    ? "text-good"
                     : runningShape >= 50
-                      ? "text-yellow-400"
-                      : "text-red-400",
+                      ? "text-caution"
+                      : "text-concern",
                 )}
               >
                 {runningShape >= 80
@@ -1029,11 +1046,12 @@ export default function FitnessPage() {
               <span
                 className={cn(
                   "rounded-full px-3 py-1 text-xs font-semibold capitalize",
-                  STATUS_COLORS[trainingStatus.data.status] ??
+                  TRAINING_STATUS[trainingStatus.data.status]?.cls ??
                     "bg-muted text-muted-foreground",
                 )}
               >
-                {trainingStatus.data.status}
+                {TRAINING_STATUS[trainingStatus.data.status]?.label ??
+                  trainingStatus.data.status}
               </span>
             ) : trainingStatus.isLoading ? (
               <div className="bg-muted h-6 w-20 animate-pulse rounded-full" />
@@ -1049,7 +1067,7 @@ export default function FitnessPage() {
               <p className="text-sm">{trainingStatus.data.explanation}</p>
               {trainingStatus.data.recommendation && (
                 <p className="text-muted-foreground text-xs">
-                  💡 {trainingStatus.data.recommendation}
+                  {trainingStatus.data.recommendation}
                 </p>
               )}
             </div>
@@ -1059,8 +1077,6 @@ export default function FitnessPage() {
             </p>
           )}
         </div>
-
-        <BottomNav />
       </div>
     </PageShell>
   );

@@ -5,10 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { cn } from "@acme/ui";
 
+import type { EndChoice, InteractionRec } from "./quick-add-lib";
 import { PageShell } from "~/components/page-shell";
 import { fmtNum } from "~/lib/format-number";
-import type { EndChoice, InteractionRec } from "./quick-add-lib";
-import { BottomNav } from "../_components/bottom-nav";
 import { getIngressUrl } from "../_components/ingress-provider";
 import {
   DURATION_CHIPS,
@@ -68,17 +67,17 @@ interface StressStatus {
 /* ─────────────── helpers ─────────────── */
 
 function dbpmColor(v: number): string {
-  if (v >= 5) return "text-red-400";
-  if (v >= 2) return "text-orange-400";
+  if (v >= 5) return "text-concern";
+  if (v >= 2) return "text-elevated";
   if (v > -0.5) return "text-muted-foreground";
-  return "text-green-400";
+  return "text-good";
 }
 
 function labelColor(label: string): string {
-  if (label === "prime suspect") return "text-red-400";
-  if (label === "mild stressor") return "text-orange-400";
-  if (label === "slightly raises HR") return "text-yellow-400";
-  if (label === "calming") return "text-green-400";
+  if (label === "prime suspect") return "text-concern";
+  if (label === "mild stressor") return "text-elevated";
+  if (label === "slightly raises HR") return "text-caution";
+  if (label === "calming") return "text-good";
   return "text-muted-foreground";
 }
 
@@ -105,7 +104,7 @@ async function fetchStatus(): Promise<StressStatus> {
   }
 }
 
-/** Stable short alias per attendee: "Waffle Nimbus" → WN, "jbolt" → JB.
+/** Stable short alias per attendee: "Waffle Nimbus" WN, "jbolt" JB.
  * Names are sorted first so collision suffixes don't depend on rank order. */
 function buildMaskMap(people: string[]): Map<string, string> {
   const map = new Map<string, string>();
@@ -261,7 +260,9 @@ export default function StressBoardPage() {
       return data;
     },
     onSuccess: () => {
-      setMessage("Kalenderauswahl gespeichert — auf ▶ starten klicken, um zu aktualisieren.");
+      setMessage(
+        "Kalenderauswahl gespeichert — auf ▶ starten klicken, um zu aktualisieren.",
+      );
       setSelectedOverride(null);
       void queryClient.invalidateQueries({ queryKey: ["meeting-stress"] });
       void queryClient.invalidateQueries({ queryKey: ["gcal-calendars"] });
@@ -381,7 +382,7 @@ export default function StressBoardPage() {
   const noHrTitles = Array.isArray(skip?.no_hr_titles) ? skip.no_hr_titles : [];
   const skipNote =
     skip && skip.no_hr > 0
-      ? `⚠ ${skip.no_hr} ${skip.no_hr === 1 ? "Ereignis hatte" : "Ereignisse hatten"} noch keine Puls-Daten` +
+      ? `${skip.no_hr} ${skip.no_hr === 1 ? "Ereignis hatte" : "Ereignisse hatten"} noch keine Puls-Daten` +
         (skip.interactions_no_hr > 0
           ? ` (davon ${skip.interactions_no_hr} protokollierte ${
               skip.interactions_no_hr === 1 ? "Interaktion" : "Interaktionen"
@@ -394,426 +395,419 @@ export default function StressBoardPage() {
       : null;
 
   return (
-    <PageShell density="data" className="font-mono text-sm">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-foreground text-lg font-bold">
-              STRESS BOARD{" "}
-              <span className="text-muted-foreground text-xs font-normal">
-                wer meinen puls hochtreibt
-              </span>
-            </h1>
-            <p className="text-muted-foreground text-xs">
-              {isLoading || !status
-                ? "kalender: wird geprüft…"
-                : status.calendar_linked
-                  ? "kalender: verbunden (Google)"
-                  : status.events_file
-                    ? "kalender: datei (/share/pacer)"
-                    : "kalender: nicht verbunden"}
-              {results?.generated
-                ? ` · letzter lauf ${new Date(results.generated).toLocaleString()}`
-                : ""}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            {status?.calendar_linked && (
-              <button
-                onClick={() => setShowCals((s) => !s)}
-                title="Kalender wählen / trennen"
-                className={cn(
-                  "rounded border px-3 py-1.5 text-xs",
-                  showCals
-                    ? "border-sky-600 text-sky-400"
-                    : "border-border text-muted-foreground hover:bg-accent",
-                )}
-              >
-                📅 kalender
-              </button>
-            )}
+    <PageShell density="data" className="text-sm">
+      <div className="mb-4 flex items-center justify-between">
+        <div>
+          <h1 className="page-title">Stress Board</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Wer deinen Puls hochtreibt ·{" "}
+            {isLoading || !status
+              ? "Kalender wird geprüft…"
+              : status.calendar_linked
+                ? "Kalender verbunden (Google)"
+                : status.events_file
+                  ? "Kalender aus Datei (/share/pacer)"
+                  : "Kalender nicht verbunden"}
+            {results?.generated
+              ? ` · letzter Lauf ${new Date(results.generated).toLocaleString("de-DE")}`
+              : ""}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {status?.calendar_linked && (
             <button
-              onClick={() => setMasked((m) => !m)}
-              title="Namen für Screenshots maskieren"
+              onClick={() => setShowCals((s) => !s)}
+              title="Kalender wählen / trennen"
               className={cn(
                 "rounded border px-3 py-1.5 text-xs",
-                masked
-                  ? "border-yellow-600 text-yellow-400"
+                showCals
+                  ? "border-info text-info"
                   : "border-border text-muted-foreground hover:bg-accent",
               )}
             >
-              {masked ? "🙈 maskiert" : "👁 namen"}
+              kalender
             </button>
-            <button
-              onClick={() => run.mutate()}
-              disabled={status?.running || run.isPending || !hasSource}
-              className={cn(
-                "border-border rounded border px-3 py-1.5 text-xs",
-                status?.running || run.isPending
-                  ? "text-muted-foreground cursor-wait"
-                  : "text-foreground hover:bg-accent",
-              )}
-            >
-              {status?.running ? "läuft…" : "▶ starten"}
-            </button>
-          </div>
-        </div>
-
-        {message && (
-          <p className="mb-3 rounded border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-400">
-            {message}
-          </p>
-        )}
-
-        {skipNote && (
-          <p className="mb-3 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-300">
-            {skipNote}
-          </p>
-        )}
-
-        {status?.calendar_linked && showCals && (
-          <div className="mb-3 rounded border border-sky-500/30 bg-sky-500/5 p-3 text-xs">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-foreground font-bold">Google-Kalender</p>
-              <button
-                onClick={() => unlink.mutate()}
-                disabled={unlink.isPending}
-                className="rounded border border-red-500/40 px-2 py-1 text-red-400 hover:bg-red-500/10"
-              >
-                {unlink.isPending ? "wird getrennt…" : "Trennen"}
-              </button>
-            </div>
-            {calError ? (
-              <p className="text-amber-400">{calError}</p>
-            ) : calLoading ? (
-              <p className="text-muted-foreground">Kalender werden geladen…</p>
-            ) : calendars.length === 0 ? (
-              <p className="text-muted-foreground">
-                Keine Kalender in diesem Konto gefunden.
-              </p>
-            ) : (
-              <>
-                <p className="text-muted-foreground mb-2">
-                  Wähle, welche Kalender das Board speisen (Termine in
-                  mehreren Kalendern werden nur einmal gezählt).
-                </p>
-                <div className="mb-2 max-h-48 space-y-1 overflow-y-auto">
-                  {calendars.map((c) => (
-                    <label
-                      key={c.id}
-                      className="text-foreground flex cursor-pointer items-center gap-2"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.has(c.id)}
-                        onChange={(e) =>
-                          setSelectedOverride((prev) => {
-                            // Build from the latest state (prev), falling back
-                            // to the server set, so rapid toggles never drop.
-                            const next = new Set(prev ?? serverSelected);
-                            if (e.target.checked) next.add(c.id);
-                            else next.delete(c.id);
-                            return next;
-                          })
-                        }
-                      />
-                      <span>{c.summary}</span>
-                      {c.primary && (
-                        <span className="text-muted-foreground">(primär)</span>
-                      )}
-                    </label>
-                  ))}
-                </div>
-                <button
-                  onClick={() => saveCals.mutate()}
-                  disabled={saveCals.isPending || selected.size === 0}
-                  className="border-border text-foreground hover:bg-accent disabled:text-muted-foreground rounded border px-3 py-1.5 disabled:cursor-not-allowed"
-                >
-                  {saveCals.isPending ? "wird gespeichert…" : "Auswahl speichern"}
-                </button>
-              </>
+          )}
+          <button
+            onClick={() => setMasked((m) => !m)}
+            title="Namen für Screenshots maskieren"
+            className={cn(
+              "rounded border px-3 py-1.5 text-xs",
+              masked
+                ? "border-caution text-caution"
+                : "border-border text-muted-foreground hover:bg-accent",
             )}
-          </div>
-        )}
+          >
+            {masked ? "maskiert" : "namen"}
+          </button>
+          <button
+            onClick={() => run.mutate()}
+            disabled={status?.running || run.isPending || !hasSource}
+            className={cn(
+              "border-border rounded border px-3 py-1.5 text-xs",
+              status?.running || run.isPending
+                ? "text-muted-foreground cursor-wait"
+                : "text-foreground hover:bg-accent",
+            )}
+          >
+            {status?.running ? "läuft…" : "▶ starten"}
+          </button>
+        </div>
+      </div>
 
-        {addonHealthy && ixSupported && (
-          <div className="border-border bg-card mb-3 rounded border p-3 text-xs">
-            <p className="text-foreground mb-2 font-bold tracking-widest">
-              INTERAKTION PROTOKOLLIEREN{" "}
-              <span className="text-muted-foreground font-normal tracking-normal">
-                chat, anruf oder spontanes gespräch außerhalb des kalenders
-              </span>
-            </p>
-            <form
-              className="flex flex-wrap items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (canLog) addInteraction.mutate();
-              }}
+      {message && (
+        <p className="border-concern/30 bg-concern/10 text-concern mb-3 rounded border p-2 text-xs">
+          {message}
+        </p>
+      )}
+
+      {skipNote && (
+        <p className="border-caution/30 bg-caution/10 text-caution mb-3 rounded border p-2 text-xs">
+          {skipNote}
+        </p>
+      )}
+
+      {status?.calendar_linked && showCals && (
+        <div className="border-info/30 bg-info/5 mb-3 rounded border p-3 text-xs">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-foreground font-bold">Google-Kalender</p>
+            <button
+              onClick={() => unlink.mutate()}
+              disabled={unlink.isPending}
+              className="border-concern/40 text-concern hover:bg-concern/10 rounded border px-2 py-1"
             >
-              <input
-                value={personInput}
-                onChange={(e) => setPersonInput(e.target.value)}
-                list="known-people"
-                placeholder="wer?"
-                aria-label="Person, mit der du interagiert hast"
-                autoComplete="off"
-                autoCapitalize="off"
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground w-36 rounded border px-2 py-1.5"
-              />
-              <datalist id="known-people">
-                {(results?.people ?? []).map((p) => (
-                  <option key={p.attendee} value={p.attendee} />
-                ))}
-              </datalist>
-              <span className="border-border flex overflow-hidden rounded border">
-                {DURATION_CHIPS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMinutes(m)}
-                    className={cn(
-                      "px-2 py-1.5",
-                      minutes === m
-                        ? "bg-accent text-accent-foreground font-bold"
-                        : "text-muted-foreground hover:bg-accent",
-                    )}
+              {unlink.isPending ? "wird getrennt…" : "Trennen"}
+            </button>
+          </div>
+          {calError ? (
+            <p className="text-caution">{calError}</p>
+          ) : calLoading ? (
+            <p className="text-muted-foreground">Kalender werden geladen…</p>
+          ) : calendars.length === 0 ? (
+            <p className="text-muted-foreground">
+              Keine Kalender in diesem Konto gefunden.
+            </p>
+          ) : (
+            <>
+              <p className="text-muted-foreground mb-2">
+                Wähle, welche Kalender das Board speisen (Termine in mehreren
+                Kalendern werden nur einmal gezählt).
+              </p>
+              <div className="mb-2 max-h-48 space-y-1 overflow-y-auto">
+                {calendars.map((c) => (
+                  <label
+                    key={c.id}
+                    className="text-foreground flex cursor-pointer items-center gap-2"
                   >
-                    {m}m
-                  </button>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(c.id)}
+                      onChange={(e) =>
+                        setSelectedOverride((prev) => {
+                          // Build from the latest state (prev), falling back
+                          // to the server set, so rapid toggles never drop.
+                          const next = new Set(prev ?? serverSelected);
+                          if (e.target.checked) next.add(c.id);
+                          else next.delete(c.id);
+                          return next;
+                        })
+                      }
+                    />
+                    <span>{c.summary}</span>
+                    {c.primary && (
+                      <span className="text-muted-foreground">(primär)</span>
+                    )}
+                  </label>
                 ))}
-              </span>
-              <select
-                value={endChoice}
-                onChange={(e) => setEndChoice(e.target.value as EndChoice)}
-                aria-label="Wann die Interaktion endete"
-                className="border-border bg-muted text-foreground rounded border px-2 py-1.5"
-              >
-                {END_CHOICES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    beendet {c.label}
-                  </option>
-                ))}
-              </select>
+              </div>
               <button
-                type="submit"
-                disabled={!canLog}
+                onClick={() => saveCals.mutate()}
+                disabled={saveCals.isPending || selected.size === 0}
                 className="border-border text-foreground hover:bg-accent disabled:text-muted-foreground rounded border px-3 py-1.5 disabled:cursor-not-allowed"
               >
-                {addInteraction.isPending ? "wird protokolliert…" : "+ eintragen"}
+                {saveCals.isPending ? "wird gespeichert…" : "Auswahl speichern"}
               </button>
-            </form>
-            {recent.length > 0 && (
-              <ul className="mt-2 space-y-0.5">
-                {recent.slice(0, 6).map((r) => (
-                  <li
-                    key={r.id}
-                    className="text-muted-foreground flex items-center gap-2"
-                  >
-                    <span className="text-foreground">{person(r.person)}</span>
-                    <span>
-                      {r.minutes}m · beendet {fmtEnd(r.end)}
-                    </span>
-                    <button
-                      onClick={() => deleteInteraction.mutate(r.id)}
-                      disabled={deleteInteraction.isPending}
-                      title="Diese Interaktion entfernen"
-                      aria-label={`Interaktion mit ${person(r.person)} entfernen`}
-                      className="text-muted-foreground rounded px-1 hover:bg-red-500/10 hover:text-red-400"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+            </>
+          )}
+        </div>
+      )}
 
-        {!showSetup && !results && !isLoading && (
-          <p className="border-border bg-card text-muted-foreground rounded border p-4 text-xs">
-            {status?.unsupported
-              ? "Addon bietet Meeting-Stress noch nicht — aktualisiere auf v0.20.0+."
-              : status?.unreachable
-                ? "Auth-Server des Addons nicht erreichbar."
-                : "Noch keine Ergebnisse — auf ▶ starten klicken."}
+      {addonHealthy && ixSupported && (
+        <div className="border-border bg-card mb-3 rounded border p-3 text-xs">
+          <p className="text-foreground mb-2 font-bold tracking-widest">
+            INTERAKTION PROTOKOLLIEREN{" "}
+            <span className="text-muted-foreground font-normal tracking-normal">
+              chat, anruf oder spontanes gespräch außerhalb des kalenders
+            </span>
           </p>
-        )}
-
-        {showSetup && (
-          <div className="border-border bg-card text-muted-foreground rounded border p-4 text-xs">
-            <p className="text-foreground mb-2 font-bold">
-              Google Kalender verbinden
-            </p>
-            <p className="mb-2">
-              Erzeuge auf deinem Rechner einen Read-only-Token mit{" "}
-              <code className="text-foreground">
-                scripts/generate-gcal-token.py
-              </code>{" "}
-              (Addon-Repo) und füge dann den Inhalt der erzeugten{" "}
-              <code className="text-foreground">gcal-token.json</code> hier
-              ein:
-            </p>
-            <textarea
-              value={tokenText}
-              onChange={(e) => setTokenText(e.target.value)}
-              rows={4}
-              spellCheck={false}
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canLog) addInteraction.mutate();
+            }}
+          >
+            <input
+              value={personInput}
+              onChange={(e) => setPersonInput(e.target.value)}
+              list="known-people"
+              placeholder="wer?"
+              aria-label="Person, mit der du interagiert hast"
               autoComplete="off"
-              autoCorrect="off"
               autoCapitalize="off"
-              data-1p-ignore
-              data-lpignore="true"
-              placeholder='{"client_id":"…","client_secret":"…","refresh_token":"…"}'
-              className="border-border bg-muted text-foreground placeholder:text-muted-foreground mb-2 w-full rounded border p-2 font-mono text-[11px]"
+              className="border-border bg-muted text-foreground placeholder:text-muted-foreground w-36 rounded border px-2 py-1.5"
             />
+            <datalist id="known-people">
+              {(results?.people ?? []).map((p) => (
+                <option key={p.attendee} value={p.attendee} />
+              ))}
+            </datalist>
+            <span className="border-border flex overflow-hidden rounded border">
+              {DURATION_CHIPS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMinutes(m)}
+                  className={cn(
+                    "px-2 py-1.5",
+                    minutes === m
+                      ? "bg-accent text-accent-foreground font-bold"
+                      : "text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  {m}m
+                </button>
+              ))}
+            </span>
+            <select
+              value={endChoice}
+              onChange={(e) => setEndChoice(e.target.value as EndChoice)}
+              aria-label="Wann die Interaktion endete"
+              className="border-border bg-muted text-foreground rounded border px-2 py-1.5"
+            >
+              {END_CHOICES.map((c) => (
+                <option key={c.key} value={c.key}>
+                  beendet {c.label}
+                </option>
+              ))}
+            </select>
             <button
-              onClick={() => link.mutate()}
-              disabled={link.isPending || tokenText.trim().length === 0}
+              type="submit"
+              disabled={!canLog}
               className="border-border text-foreground hover:bg-accent disabled:text-muted-foreground rounded border px-3 py-1.5 disabled:cursor-not-allowed"
             >
-              {link.isPending ? "wird verbunden…" : "Verbinden"}
+              {addInteraction.isPending ? "wird protokolliert…" : "+ eintragen"}
             </button>
-            <p className="text-muted-foreground mt-3">
-              Lieber Dateien? Lege den Token in{" "}
-              <code className="text-muted-foreground">/share/pacer/</code> ab,
-              oder exportiere eine ICS-Datei und konvertiere sie mit{" "}
-              <code className="text-muted-foreground">scripts/ics_to_events.py</code>.
-            </p>
-          </div>
-        )}
+          </form>
+          {recent.length > 0 && (
+            <ul className="mt-2 space-y-0.5">
+              {recent.slice(0, 6).map((r) => (
+                <li
+                  key={r.id}
+                  className="text-muted-foreground flex items-center gap-2"
+                >
+                  <span className="text-foreground">{person(r.person)}</span>
+                  <span>
+                    {r.minutes}m · beendet {fmtEnd(r.end)}
+                  </span>
+                  <button
+                    onClick={() => deleteInteraction.mutate(r.id)}
+                    disabled={deleteInteraction.isPending}
+                    title="Diese Interaktion entfernen"
+                    aria-label={`Interaktion mit ${person(r.person)} entfernen`}
+                    className="text-muted-foreground hover:bg-concern/10 hover:text-concern rounded px-1"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
-        {results && (
-          <>
-            {/* PER-PERSON leaderboard — the headline, like the post */}
-            <section className="mb-6">
-              <h2 className="border-border text-foreground mb-1 border-b pb-1 text-xs font-bold tracking-widest">
-                PRO PERSON{" "}
-                <span className="text-muted-foreground font-normal">
-                  sortiert nach ridge-grenzeffekt (bpm)
-                </span>
-              </h2>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-muted-foreground text-left">
-                    <th className="py-1 pr-2 font-normal">teilnehmer</th>
-                    <th className="pr-2 text-right font-normal">n</th>
-                    <th className="pr-2 text-right font-normal">naiv</th>
-                    <th className="pr-2 text-right font-normal">ridge</th>
-                    <th className="pr-2 font-normal">rel</th>
-                    <th className="pr-2 font-normal">
-                      beruhigend ← 0 → stressig
-                    </th>
-                    <th className="font-normal">label</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.people.map((p) => {
-                    const w = Math.round(
-                      (Math.abs(p.ridge) / maxAbsRidge) * 48,
-                    );
-                    return (
-                      <tr key={p.attendee} className="align-middle">
-                        <td className="text-foreground py-0.5 pr-2 font-bold">
-                          {person(p.attendee)}
-                        </td>
-                        <td className="pr-2 text-right">{p.n}</td>
-                        <td className="pr-2 text-right">
-                          {fmtNum(p.naive, 2)}
-                        </td>
-                        <td
-                          className={cn(
-                            "pr-2 text-right font-bold",
-                            dbpmColor(p.ridge),
-                          )}
-                        >
-                          {fmtNum(p.ridge, 2)}
-                        </td>
-                        <td className="text-muted-foreground pr-2">{p.reliability}</td>
-                        <td className="pr-2">
-                          <div className="flex h-3 w-28 items-center">
-                            <div className="flex w-14 justify-end">
-                              {p.ridge < 0 && (
-                                <div
-                                  className="h-2.5 bg-green-500/70"
-                                  style={{ width: `${Math.min(w, 56)}px` }}
-                                />
-                              )}
-                            </div>
-                            <div className="bg-border h-3 w-px" />
-                            <div className="w-14">
-                              {p.ridge > 0 && (
-                                <div
-                                  className="h-2.5 bg-red-500/70"
-                                  style={{ width: `${Math.min(w, 56)}px` }}
-                                />
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className={labelColor(p.label)}>
-                          {labelText(p.label)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
+      {!showSetup && !results && !isLoading && (
+        <p className="border-border bg-card text-muted-foreground rounded border p-4 text-xs">
+          {status?.unsupported
+            ? "Addon bietet Meeting-Stress noch nicht — aktualisiere auf v0.20.0+."
+            : status?.unreachable
+              ? "Auth-Server des Addons nicht erreichbar."
+              : "Noch keine Ergebnisse — auf ▶ starten klicken."}
+        </p>
+      )}
 
-            {/* MEETING STRESS table */}
-            <section className="mb-6">
-              <h2 className="border-border text-foreground mb-1 border-b pb-1 text-xs font-bold tracking-widest">
-                MEETING-STRESS{" "}
-                <span className="text-muted-foreground font-normal">
-                  mittlerer puls über umgebender baseline
-                </span>
-              </h2>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-muted-foreground text-left">
-                    <th className="py-1 pr-2 text-right font-normal">dbpm</th>
-                    <th className="pr-2 text-right font-normal">z</th>
-                    <th className="pr-2 text-right font-normal">elev</th>
-                    <th className="pr-2 font-normal">meeting</th>
-                    <th className="font-normal">teilnehmer</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.meetings.map((m, i) => (
-                    <tr key={i}>
+      {showSetup && (
+        <div className="border-border bg-card text-muted-foreground rounded border p-4 text-xs">
+          <p className="text-foreground mb-2 font-bold">
+            Google Kalender verbinden
+          </p>
+          <p className="mb-2">
+            Erzeuge auf deinem Rechner einen Read-only-Token mit{" "}
+            <code className="text-foreground">
+              scripts/generate-gcal-token.py
+            </code>{" "}
+            (Addon-Repo) und füge dann den Inhalt der erzeugten{" "}
+            <code className="text-foreground">gcal-token.json</code> hier ein:
+          </p>
+          <textarea
+            value={tokenText}
+            onChange={(e) => setTokenText(e.target.value)}
+            rows={4}
+            spellCheck={false}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            data-1p-ignore
+            data-lpignore="true"
+            placeholder='{"client_id":"…","client_secret":"…","refresh_token":"…"}'
+            className="border-border bg-muted text-foreground placeholder:text-muted-foreground mb-2 w-full rounded border p-2 font-mono text-[11px]"
+          />
+          <button
+            onClick={() => link.mutate()}
+            disabled={link.isPending || tokenText.trim().length === 0}
+            className="border-border text-foreground hover:bg-accent disabled:text-muted-foreground rounded border px-3 py-1.5 disabled:cursor-not-allowed"
+          >
+            {link.isPending ? "wird verbunden…" : "Verbinden"}
+          </button>
+          <p className="text-muted-foreground mt-3">
+            Lieber Dateien? Lege den Token in{" "}
+            <code className="text-muted-foreground">/share/pacer/</code> ab,
+            oder exportiere eine ICS-Datei und konvertiere sie mit{" "}
+            <code className="text-muted-foreground">
+              scripts/ics_to_events.py
+            </code>
+            .
+          </p>
+        </div>
+      )}
+
+      {results && (
+        <>
+          {/* PER-PERSON leaderboard — the headline, like the post */}
+          <section className="mb-6">
+            <h2 className="border-border text-foreground mb-1 border-b pb-1 text-xs font-bold tracking-widest">
+              PRO PERSON{" "}
+              <span className="text-muted-foreground font-normal">
+                sortiert nach ridge-grenzeffekt (bpm)
+              </span>
+            </h2>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-muted-foreground text-left">
+                  <th className="py-1 pr-2 font-normal">teilnehmer</th>
+                  <th className="pr-2 text-right font-normal">n</th>
+                  <th className="pr-2 text-right font-normal">naiv</th>
+                  <th className="pr-2 text-right font-normal">ridge</th>
+                  <th className="pr-2 font-normal">rel</th>
+                  <th className="pr-2 font-normal">beruhigend 0 stressig</th>
+                  <th className="font-normal">label</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.people.map((p) => {
+                  const w = Math.round((Math.abs(p.ridge) / maxAbsRidge) * 48);
+                  return (
+                    <tr key={p.attendee} className="align-middle">
+                      <td className="text-foreground py-0.5 pr-2 font-bold">
+                        {person(p.attendee)}
+                      </td>
+                      <td className="pr-2 text-right">{p.n}</td>
+                      <td className="pr-2 text-right">{fmtNum(p.naive, 2)}</td>
                       <td
                         className={cn(
-                          "py-0.5 pr-2 text-right font-bold",
-                          dbpmColor(m.dbpm),
+                          "pr-2 text-right font-bold",
+                          dbpmColor(p.ridge),
                         )}
                       >
-                        {m.dbpm >= 0 ? "+" : ""}
-                        {fmtNum(m.dbpm, 1)}
+                        {fmtNum(p.ridge, 2)}
                       </td>
-                      <td className="pr-2 text-right">{fmtNum(m.z, 2)}</td>
-                      <td className="pr-2 text-right">
-                        {Math.round(m.elev * 100)}%
+                      <td className="text-muted-foreground pr-2">
+                        {p.reliability}
                       </td>
-                      <td className="text-foreground max-w-40 truncate pr-2">
-                        {title(m.title, i)}
+                      <td className="pr-2">
+                        <div className="flex h-3 w-28 items-center">
+                          <div className="flex w-14 justify-end">
+                            {p.ridge < 0 && (
+                              <div
+                                className="bg-good/70 h-2.5"
+                                style={{ width: `${Math.min(w, 56)}px` }}
+                              />
+                            )}
+                          </div>
+                          <div className="bg-border h-3 w-px" />
+                          <div className="w-14">
+                            {p.ridge > 0 && (
+                              <div
+                                className="bg-concern/70 h-2.5"
+                                style={{ width: `${Math.min(w, 56)}px` }}
+                              />
+                            )}
+                          </div>
+                        </div>
                       </td>
-                      <td className="text-muted-foreground">
-                        {m.attendees.map(person).join(", ")}
+                      <td className={labelColor(p.label)}>
+                        {labelText(p.label)}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
 
-            <p className="text-muted-foreground text-[10px]">
-              korrelation ≠ kausalität — eine bestenliste zum spaß, keine
-              wissenschaft. bei wenig daten (n &lt; 3) ist das ranking nur
-              rauschen.
-            </p>
-          </>
-        )}
-      <BottomNav />
+          {/* MEETING STRESS table */}
+          <section className="mb-6">
+            <h2 className="border-border text-foreground mb-1 border-b pb-1 text-xs font-bold tracking-widest">
+              MEETING-STRESS{" "}
+              <span className="text-muted-foreground font-normal">
+                mittlerer puls über umgebender baseline
+              </span>
+            </h2>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-muted-foreground text-left">
+                  <th className="py-1 pr-2 text-right font-normal">dbpm</th>
+                  <th className="pr-2 text-right font-normal">z</th>
+                  <th className="pr-2 text-right font-normal">elev</th>
+                  <th className="pr-2 font-normal">meeting</th>
+                  <th className="font-normal">teilnehmer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.meetings.map((m, i) => (
+                  <tr key={i}>
+                    <td
+                      className={cn(
+                        "py-0.5 pr-2 text-right font-bold",
+                        dbpmColor(m.dbpm),
+                      )}
+                    >
+                      {m.dbpm >= 0 ? "+" : ""}
+                      {fmtNum(m.dbpm, 1)}
+                    </td>
+                    <td className="pr-2 text-right">{fmtNum(m.z, 2)}</td>
+                    <td className="pr-2 text-right">
+                      {Math.round(m.elev * 100)}%
+                    </td>
+                    <td className="text-foreground max-w-40 truncate pr-2">
+                      {title(m.title, i)}
+                    </td>
+                    <td className="text-muted-foreground">
+                      {m.attendees.map(person).join(", ")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <p className="text-muted-foreground text-[10px]">
+            korrelation ≠ kausalität — eine bestenliste zum spaß, keine
+            wissenschaft. bei wenig daten (n &lt; 3) ist das ranking nur
+            rauschen.
+          </p>
+        </>
+      )}
     </PageShell>
   );
 }

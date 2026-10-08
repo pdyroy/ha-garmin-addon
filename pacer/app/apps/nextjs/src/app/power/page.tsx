@@ -3,6 +3,7 @@
 // Power Curves & Critical Power Analytics
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Zap } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -18,7 +19,6 @@ import { cn } from "@acme/ui";
 import { PageShell } from "~/components/page-shell";
 import { fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 import { SectionHeader } from "../_components/info-button";
 
 /* ─────────────── helpers ─────────────── */
@@ -89,7 +89,12 @@ export default function PowerPage() {
   }, [activities.data, cp]);
 
   /* ── W' Depletion Curves ── */
-  const DEPLETION_COLORS = ["#ef4444", "#f97316", "#eab308", "#3b82f6"];
+  const DEPLETION_COLORS = [
+    "var(--concern)",
+    "var(--elevated)",
+    "var(--caution)",
+    "var(--info)",
+  ];
   const wPrimeData = useMemo(() => {
     if (!cp || !wPrime) return [];
     const fractions = [1.05, 1.1, 1.2, 1.5];
@@ -143,297 +148,304 @@ export default function PowerPage() {
   return (
     <PageShell density="data">
       <div className="space-y-4">
-      {/* ── Header ── */}
-      <div>
-        <h1 className="pl-12 text-2xl font-bold">Power &amp; CP-Analyse</h1>
-        <p className="text-muted-foreground text-sm">
-          Critical Power · W&apos; · Power-Duration-Kurve
-        </p>
-      </div>
-
-      {/* ── No power-meter hero (single explainer, replaces empty sections) ── */}
-      {showNoPowerMeterHero ? (
-        <div className="bg-card rounded-2xl border p-6 text-center">
-          <div className="mb-3 text-4xl">⚡</div>
-          <h2 className="mb-2 text-lg font-semibold">
-            Leistungsmesser erforderlich
-          </h2>
-          <p className="text-muted-foreground mx-auto max-w-sm text-sm">
-            Power &amp; CP-Analyse schätzt Critical Power, W&apos; und die
-            Power-Duration-Kurve aus Workouts, die mit einem Leistungsmesser
-            aufgezeichnet wurden.
-          </p>
-          <p className="text-muted-foreground mx-auto mt-3 max-w-sm text-xs">
-            Kompatible Quellen sind Rad-Leistungsmesser (Garmin Rally, Stages,
-            Favero), Smart-Trainer und Lauf-Power-Pods (Stryd, COROS POD 2,
-            Garmin HRM-Pro). Verbinde einen davon mit deinem Garmin und
-            absolviere ein paar Fahrten oder Läufe &mdash; diese Seite füllt
-            sich dann automatisch.
+        {/* ── Header ── */}
+        <div>
+          <h1 className="page-title">Power &amp; CP-Analyse</h1>
+          <p className="text-muted-foreground text-sm">
+            Critical Power · W&apos; · Power-Duration-Kurve
           </p>
         </div>
-      ) : (
-        <>
-          {/* ── CP Summary ── */}
-          <div className="bg-card rounded-2xl border p-4">
-            <SectionHeader
-              title="Critical-Power-Zusammenfassung"
-              info="Critical Power (CP) ist die höchste dauerhaft haltbare Leistung. W' (W-prime) ist die anaerobe Arbeitskapazität oberhalb von CP in kJ. mFTP ≈ 95 % CP. Methode: 3-Parameter-CP-Modell aus Bestleistungen unterschiedlicher Dauer."
-              className="mb-3"
-            />
-            {latest.isLoading ? (
-              <div className="grid-metrics">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="bg-muted h-16 animate-pulse rounded-xl"
-                  />
-                ))}
-              </div>
-            ) : hasCpData ? (
-              <div className="grid-metrics">
-                <div className="bg-secondary/40 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-blue-400">
-                    {Math.round(cp)}W
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    Critical Power
-                  </p>
-                </div>
-                <div className="bg-secondary/40 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-purple-400">
-                    {fmtNum(wPrime, 1)}kJ
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    W&apos;
-                  </p>
-                </div>
-                <div className="bg-secondary/40 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-green-400">
-                    {mFtp != null
-                      ? `${Math.round(mFtp)}W`
-                      : `${Math.round(cp * 0.95)}W`}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">mFTP</p>
-                </div>
-              </div>
-            ) : (
-              <p className="text-muted-foreground py-4 text-center text-sm">
-                Nicht genug Leistungsdaten — absolviere 3+ Workouts mit einem
-                Leistungsmesser
-              </p>
-            )}
-          </div>
 
-          {/* ── Power-Duration Curve ── */}
-          <div className="bg-card rounded-2xl border p-4">
-            <SectionHeader
-              title="Power-Duration-Kurve"
-              info="Beste Leistung je Dauer aus den letzten 90 Tagen. Nutzt Normalized Power, sofern verfügbar. Jeder Punkt ist die höchste Leistung aus Aktivitäten mit passender Dauer ±20 %."
-              className="mb-3"
+        {/* ── No power-meter hero (single explainer, replaces empty sections) ── */}
+        {showNoPowerMeterHero ? (
+          <div className="bg-card rounded-2xl border p-6 text-center">
+            <Zap
+              className="text-muted-foreground mx-auto mb-3 size-9"
+              aria-hidden
             />
-            {activities.isLoading ? (
-              <div className="bg-muted h-48 animate-pulse rounded-lg" />
-            ) : pdCurveData.some((d) => d.power != null) ? (
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart
-                  data={pdCurveData}
-                  margin={{ top: 5, right: 5, left: -10, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                  />
-                  <YAxis
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                    width={40}
-                    unit="W"
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--popover)",
-                      color: "var(--popover-foreground)",
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                    formatter={(v: unknown) => `${Math.round(Number(v))} W`}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="power"
-                    stroke="#f97316"
-                    strokeWidth={2}
-                    dot={{ fill: "#f97316", r: 4 }}
-                    connectNulls
-                    name="Beste Leistung"
-                  />
-                  {cp != null && (
-                    <Line
-                      type="monotone"
-                      dataKey="cp"
-                      stroke="#3b82f6"
-                      strokeWidth={1.5}
-                      strokeDasharray="6 3"
-                      dot={false}
-                      name="CP"
-                    />
-                  )}
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-muted-foreground py-8 text-center text-sm">
-                Noch keine Leistungsdaten — absolviere Fahrten/Läufe mit einem
-                Leistungsmesser.
-              </p>
-            )}
+            <h2 className="mb-2 text-lg font-semibold">
+              Leistungsmesser erforderlich
+            </h2>
+            <p className="text-muted-foreground mx-auto max-w-sm text-sm">
+              Power &amp; CP-Analyse schätzt Critical Power, W&apos; und die
+              Power-Duration-Kurve aus Workouts, die mit einem Leistungsmesser
+              aufgezeichnet wurden.
+            </p>
+            <p className="text-muted-foreground mx-auto mt-3 max-w-sm text-xs">
+              Kompatible Quellen sind Rad-Leistungsmesser (Garmin Rally, Stages,
+              Favero), Smart-Trainer und Lauf-Power-Pods (Stryd, COROS POD 2,
+              Garmin HRM-Pro). Verbinde einen davon mit deinem Garmin und
+              absolviere ein paar Fahrten oder Läufe &mdash; diese Seite füllt
+              sich dann automatisch.
+            </p>
           </div>
-
-          {/* ── W' Depletion Chart ── */}
-          {hasCpData && wPrimeData.length > 0 && (
+        ) : (
+          <>
+            {/* ── CP Summary ── */}
             <div className="bg-card rounded-2xl border p-4">
               <SectionHeader
-                title="W′-Depletion-Modell"
-                info="Wie schnell W' oberhalb von CP bei verschiedenen Intensitäten aufgebraucht wird. Formel: t_lim = W' / (Leistung − CP). Bei 150 % CP ist W' innerhalb von Sekunden aufgebraucht. Nützlich zum Pacing von Intervallen. Quelle: Monod & Scherrer (1965), Morton (1996)."
+                title="Critical-Power-Zusammenfassung"
+                info="Critical Power (CP) ist die höchste dauerhaft haltbare Leistung. W' (W-prime) ist die anaerobe Arbeitskapazität oberhalb von CP in kJ. mFTP ≈ 95 % CP. Methode: 3-Parameter-CP-Modell aus Bestleistungen unterschiedlicher Dauer."
                 className="mb-3"
               />
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart margin={{ top: 5, right: 5, left: -5, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis
-                    type="number"
-                    dataKey="t"
-                    name="Zeit"
-                    unit="s"
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                    allowDuplicatedCategory={false}
-                  />
-                  <YAxis
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                    width={36}
-                    unit="kJ"
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--popover)",
-                      color: "var(--popover-foreground)",
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                    formatter={(v: unknown) => `${fmtNum(Number(v), 1)} kJ`}
-                    labelFormatter={(label) => `Zeit: ${label}s`}
-                  />
-                  {wPrimeData.map((series) => (
-                    <Line
-                      key={series.key}
-                      data={series.points}
-                      type="monotone"
-                      dataKey="remaining"
-                      stroke={series.color}
-                      strokeWidth={2}
-                      dot={false}
-                      name={series.label}
+              {latest.isLoading ? (
+                <div className="grid-metrics">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="bg-muted h-16 animate-pulse rounded-xl"
                     />
                   ))}
-                </LineChart>
-              </ResponsiveContainer>
-              <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
-                {wPrimeData.map((s) => (
-                  <span key={s.key} className="flex items-center gap-1">
-                    <span
-                      className="inline-block h-0.5 w-5 rounded"
-                      style={{ background: s.color }}
-                    />
-                    <span className="text-muted-foreground">{s.label}</span>
-                  </span>
-                ))}
-              </div>
+                </div>
+              ) : hasCpData ? (
+                <div className="grid-metrics">
+                  <div className="bg-secondary/40 rounded-xl p-3 text-center">
+                    <p className="text-info text-xl font-bold">
+                      {Math.round(cp)}W
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      Critical Power
+                    </p>
+                  </div>
+                  <div className="bg-secondary/40 rounded-xl p-3 text-center">
+                    <p className="text-chart-4 text-xl font-bold">
+                      {fmtNum(wPrime, 1)}kJ
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      W&apos;
+                    </p>
+                  </div>
+                  <div className="bg-secondary/40 rounded-xl p-3 text-center">
+                    <p className="text-good text-xl font-bold">
+                      {mFtp != null
+                        ? `${Math.round(mFtp)}W`
+                        : `${Math.round(cp * 0.95)}W`}
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">mFTP</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-muted-foreground py-4 text-center text-sm">
+                  Nicht genug Leistungsdaten — absolviere 3+ Workouts mit einem
+                  Leistungsmesser
+                </p>
+              )}
             </div>
-          )}
 
-          {/* ── Recent Power Activities ── */}
-          <div className="bg-card rounded-2xl border p-4">
-            <SectionHeader
-              title="Letzte Aktivitäten mit Leistungsdaten"
-              info="Letzte 10 Aktivitäten mit Leistungsdaten. Intensity Factor (IF) = NP/FTP. TSS-Schätzung = Dauer × NP × IF / (FTP × 3600) × 100."
-              className="mb-3"
-            />
-            {activities.isLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="bg-muted h-12 animate-pulse rounded-xl"
-                  />
-                ))}
-              </div>
-            ) : powerActivities.length > 0 ? (
-              <div className="space-y-2">
-                {powerActivities.map((act) => {
-                  const ftp = mFtp ?? (cp != null ? cp * 0.95 : null);
-                  const np = act.normalizedPower ?? act.avgPower ?? 0;
-                  const IF = ftp && ftp > 0 ? np / ftp : null;
-                  const tssEst =
-                    ftp && IF != null && act.durationMinutes
-                      ? Math.round(
-                          ((act.durationMinutes * 60 * np * IF) /
-                            (ftp * 3600)) *
-                            100,
-                        )
-                      : null;
-                  const intensity =
-                    IF == null
-                      ? "text-muted-foreground"
-                      : IF < 0.75
-                        ? "text-blue-400"
-                        : IF < 0.9
-                          ? "text-green-400"
-                          : IF < 1.05
-                            ? "text-yellow-400"
-                            : "text-red-400";
+            {/* ── Power-Duration Curve ── */}
+            <div className="bg-card rounded-2xl border p-4">
+              <SectionHeader
+                title="Power-Duration-Kurve"
+                info="Beste Leistung je Dauer aus den letzten 90 Tagen. Nutzt Normalized Power, sofern verfügbar. Jeder Punkt ist die höchste Leistung aus Aktivitäten mit passender Dauer ±20 %."
+                className="mb-3"
+              />
+              {activities.isLoading ? (
+                <div className="bg-muted h-48 animate-pulse rounded-lg" />
+              ) : pdCurveData.some((d) => d.power != null) ? (
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart
+                    data={pdCurveData}
+                    margin={{ top: 5, right: 5, left: -10, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border)"
+                    />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                    />
+                    <YAxis
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                      width={40}
+                      unit="W"
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--popover)",
+                        color: "var(--popover-foreground)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                        fontSize: 12,
+                      }}
+                      formatter={(v: unknown) => `${Math.round(Number(v))} W`}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="power"
+                      stroke="var(--elevated)"
+                      strokeWidth={2}
+                      dot={{ fill: "var(--elevated)", r: 4 }}
+                      connectNulls
+                      name="Beste Leistung"
+                    />
+                    {cp != null && (
+                      <Line
+                        type="monotone"
+                        dataKey="cp"
+                        stroke="var(--info)"
+                        strokeWidth={1.5}
+                        strokeDasharray="6 3"
+                        dot={false}
+                        name="CP"
+                      />
+                    )}
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-muted-foreground py-8 text-center text-sm">
+                  Noch keine Leistungsdaten — absolviere Fahrten/Läufe mit einem
+                  Leistungsmesser.
+                </p>
+              )}
+            </div>
 
-                  return (
-                    <div
-                      key={act.id}
-                      className="bg-secondary/40 flex items-center justify-between rounded-xl px-3 py-2.5"
-                    >
-                      <div>
-                        <p className="text-sm font-medium capitalize">
-                          {act.sportType?.replace(/_/g, " ") ?? "Aktivität"}
-                        </p>
-                        <p className="text-muted-foreground text-xs">
-                          {act.durationMinutes != null
-                            ? fmtDuration(Math.round(act.durationMinutes))
-                            : "—"}
-                          {tssEst != null && ` · TSS ~${tssEst}`}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className={cn("font-bold", intensity)}>
-                          {Math.round(np)} W
-                        </p>
-                        {IF != null && (
-                          <p className="text-muted-foreground text-xs">
-                            IF {fmtNum(IF, 2)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+            {/* ── W' Depletion Chart ── */}
+            {hasCpData && wPrimeData.length > 0 && (
+              <div className="bg-card rounded-2xl border p-4">
+                <SectionHeader
+                  title="W′-Depletion-Modell"
+                  info="Wie schnell W' oberhalb von CP bei verschiedenen Intensitäten aufgebraucht wird. Formel: t_lim = W' / (Leistung − CP). Bei 150 % CP ist W' innerhalb von Sekunden aufgebraucht. Nützlich zum Pacing von Intervallen. Quelle: Monod & Scherrer (1965), Morton (1996)."
+                  className="mb-3"
+                />
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart margin={{ top: 5, right: 5, left: -5, bottom: 0 }}>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border)"
+                    />
+                    <XAxis
+                      type="number"
+                      dataKey="t"
+                      name="Zeit"
+                      unit="s"
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                      allowDuplicatedCategory={false}
+                    />
+                    <YAxis
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                      width={36}
+                      unit="kJ"
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--popover)",
+                        color: "var(--popover-foreground)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                        fontSize: 12,
+                      }}
+                      formatter={(v: unknown) => `${fmtNum(Number(v), 1)} kJ`}
+                      labelFormatter={(label) => `Zeit: ${label}s`}
+                    />
+                    {wPrimeData.map((series) => (
+                      <Line
+                        key={series.key}
+                        data={series.points}
+                        type="monotone"
+                        dataKey="remaining"
+                        stroke={series.color}
+                        strokeWidth={2}
+                        dot={false}
+                        name={series.label}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+                <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
+                  {wPrimeData.map((s) => (
+                    <span key={s.key} className="flex items-center gap-1">
+                      <span
+                        className="inline-block h-0.5 w-5 rounded"
+                        style={{ background: s.color }}
+                      />
+                      <span className="text-muted-foreground">{s.label}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
-            ) : (
-              <p className="text-muted-foreground py-4 text-center text-sm">
-                Keine Aktivitäten mit Leistungsdaten in den letzten 90 Tagen
-                gefunden.
-              </p>
             )}
-          </div>
-        </>
-      )}
 
-      <BottomNav />
+            {/* ── Recent Power Activities ── */}
+            <div className="bg-card rounded-2xl border p-4">
+              <SectionHeader
+                title="Letzte Aktivitäten mit Leistungsdaten"
+                info="Letzte 10 Aktivitäten mit Leistungsdaten. Intensity Factor (IF) = NP/FTP. TSS-Schätzung = Dauer × NP × IF / (FTP × 3600) × 100."
+                className="mb-3"
+              />
+              {activities.isLoading ? (
+                <div className="space-y-2">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="bg-muted h-12 animate-pulse rounded-xl"
+                    />
+                  ))}
+                </div>
+              ) : powerActivities.length > 0 ? (
+                <div className="space-y-2">
+                  {powerActivities.map((act) => {
+                    const ftp = mFtp ?? (cp != null ? cp * 0.95 : null);
+                    const np = act.normalizedPower ?? act.avgPower ?? 0;
+                    const IF = ftp && ftp > 0 ? np / ftp : null;
+                    const tssEst =
+                      ftp && IF != null && act.durationMinutes
+                        ? Math.round(
+                            ((act.durationMinutes * 60 * np * IF) /
+                              (ftp * 3600)) *
+                              100,
+                          )
+                        : null;
+                    const intensity =
+                      IF == null
+                        ? "text-muted-foreground"
+                        : IF < 0.75
+                          ? "text-info"
+                          : IF < 0.9
+                            ? "text-good"
+                            : IF < 1.05
+                              ? "text-caution"
+                              : "text-concern";
+
+                    return (
+                      <div
+                        key={act.id}
+                        className="bg-secondary/40 flex items-center justify-between rounded-xl px-3 py-2.5"
+                      >
+                        <div>
+                          <p className="text-sm font-medium capitalize">
+                            {act.sportType?.replace(/_/g, " ") ?? "Aktivität"}
+                          </p>
+                          <p className="text-muted-foreground text-xs">
+                            {act.durationMinutes != null
+                              ? fmtDuration(Math.round(act.durationMinutes))
+                              : "—"}
+                            {tssEst != null && ` · TSS ~${tssEst}`}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className={cn("font-bold", intensity)}>
+                            {Math.round(np)} W
+                          </p>
+                          {IF != null && (
+                            <p className="text-muted-foreground text-xs">
+                              IF {fmtNum(IF, 2)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-muted-foreground py-4 text-center text-sm">
+                  Keine Aktivitäten mit Leistungsdaten in den letzten 90 Tagen
+                  gefunden.
+                </p>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </PageShell>
   );

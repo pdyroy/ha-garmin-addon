@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Info } from "lucide-react";
 
 interface InfoButtonProps {
   title: string;
@@ -35,14 +36,20 @@ export function InfoButton({ title, description }: InfoButtonProps) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={`Info: ${title}`}
-        className="border-border text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:ring-ring ml-2 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        aria-expanded={open}
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
-        i
+        <Info className="size-3.5" aria-hidden />
       </button>
       {open && (
-        <div className="border-border bg-popover text-popover-foreground absolute top-7 left-0 z-50 w-72 rounded-xl border p-3 shadow-xl sm:w-80">
-          <p className="mb-1 text-xs font-semibold">{title}</p>
-          <p className="text-muted-foreground text-[11px] leading-relaxed">
+        // Phones: pinned to the viewport so it can never run off the edge of
+        // a right-hand card. Larger screens: anchored under the button.
+        <div
+          role="note"
+          className="bg-popover text-popover-foreground fixed inset-x-4 bottom-24 z-(--z-sheet) rounded-xl border p-4 shadow-xl sm:absolute sm:inset-x-auto sm:top-7 sm:bottom-auto sm:left-0 sm:w-80"
+        >
+          <p className="mb-1 text-sm font-medium">{title}</p>
+          <p className="text-muted-foreground text-xs leading-relaxed">
             {description}
           </p>
         </div>
@@ -67,13 +74,11 @@ export function SectionHeader({
   return (
     <div className={className}>
       <div className="flex items-center">
-        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-          {title}
-        </h2>
+        <h2 className="text-sm font-medium">{title}</h2>
         <InfoButton title={title} description={info} />
       </div>
       {subtitle && (
-        <p className="text-muted-foreground mt-1 text-[11px]">{subtitle}</p>
+        <p className="text-muted-foreground mt-0.5 text-xs">{subtitle}</p>
       )}
     </div>
   );

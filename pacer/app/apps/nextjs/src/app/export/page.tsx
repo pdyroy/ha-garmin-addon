@@ -9,7 +9,6 @@ import { toast } from "@acme/ui/toast";
 import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 
 /* ─────────────── helpers ─────────────── */
 
@@ -96,7 +95,8 @@ export default function ExportPage() {
 
   /* ── Export handlers ── */
   function handleExportActivities() {
-    if (!activities.data) return toast.error("Aktivitätsdaten noch nicht geladen");
+    if (!activities.data)
+      return toast.error("Aktivitätsdaten noch nicht geladen");
     exportToCSV(
       activities.data as Record<string, unknown>[],
       `pacer-activities-${formatDateForFilename()}.csv`,
@@ -111,7 +111,8 @@ export default function ExportPage() {
   }
 
   function handleExportJournal() {
-    if (!journalQuery.data) return toast.error("Journaldaten noch nicht geladen");
+    if (!journalQuery.data)
+      return toast.error("Journaldaten noch nicht geladen");
     exportToCSV(
       journalQuery.data as Record<string, unknown>[],
       `pacer-journal-${formatDateForFilename()}.csv`,
@@ -166,172 +167,168 @@ export default function ExportPage() {
   return (
     <PageShell density="reading">
       <div className="space-y-4">
-      {/* ── Header ── */}
-      <div>
-        <h1 className="pl-12 text-2xl font-bold">Datenexport</h1>
-        <p className="text-muted-foreground text-sm">
-          Trainingsdaten herunterladen · Backups importieren
-        </p>
-      </div>
-
-      {/* ── Data Summary ── */}
-      <div className="bg-card rounded-2xl border p-4">
-        <h2 className="mb-3 text-sm font-semibold tracking-wider uppercase">
-          Deine Daten
-        </h2>
-        {activities.isLoading ? (
-          <div className="bg-muted h-12 animate-pulse rounded-lg" />
-        ) : (
-          <div className="grid-metrics text-center">
-            <div className="bg-secondary/40 rounded-xl p-3">
-              <p className="text-xl font-bold">{activityCount}</p>
-              <p className="text-muted-foreground text-xs">Aktivitäten</p>
-            </div>
-            <div className="bg-secondary/40 rounded-xl p-3">
-              <p className="text-xl font-bold">{journalCount}</p>
-              <p className="text-muted-foreground text-xs">Journaleinträge</p>
-            </div>
-            <div className="bg-secondary/40 rounded-xl p-3">
-              <p className="truncate text-sm font-bold">
-                {earliestDate
-                  ? formatDateInTz(earliestDate, timezone, {
-                      month: "short",
-                      year: "numeric",
-                    })
-                  : "—"}
-              </p>
-              <p className="text-muted-foreground text-xs">Älteste Daten</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Export Cards ── */}
-      <div className="grid-panels">
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
-          <div>
-            <p className="font-semibold">Tägliche Metriken</p>
-            <p className="text-muted-foreground mt-0.5 text-xs">CSV-Export</p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            disabled={trendsSummary.isLoading}
-            onClick={handleExportMetrics}
-          >
-            CSV herunterladen
-          </Button>
-        </div>
-
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
-          <div>
-            <p className="font-semibold">Aktivitäten</p>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              {activityCount} Einträge · CSV
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            disabled={activities.isLoading}
-            onClick={handleExportActivities}
-          >
-            CSV herunterladen
-          </Button>
-        </div>
-
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
-          <div>
-            <p className="font-semibold">Journal</p>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              {journalCount} Einträge · CSV
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            disabled={journalQuery.isLoading}
-            onClick={handleExportJournal}
-          >
-            CSV herunterladen
-          </Button>
-        </div>
-
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
-          <div>
-            <p className="font-semibold">Erweiterte Metriken</p>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              {advMetricCount} Tage · CTL/ATL/TSB/ACWR · CSV
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            disabled={advancedMetrics.isLoading}
-            onClick={handleExportAdvancedMetrics}
-          >
-            CSV herunterladen
-          </Button>
-        </div>
-
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
-          <div>
-            <p className="font-semibold">HRV-Analyse</p>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              {hrvDayCount} Tage · Gleitender Durchschnitt + CV% · CSV
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            disabled={hrvData.isLoading}
-            onClick={handleExportHrv}
-          >
-            CSV herunterladen
-          </Button>
-        </div>
-      </div>
-
-      {/* ── Full JSON Backup ── */}
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+        {/* ── Header ── */}
         <div>
-          <h2 className="font-semibold">Vollständiger Datenexport (JSON)</h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">
-            Aktivitäten, Journal und Metriken in einer einzigen Backup-Datei
-            mit Schemaversion und Zeitstempel.
+          <h1 className="page-title">Datenexport</h1>
+          <p className="text-muted-foreground text-sm">
+            Trainingsdaten herunterladen · Backups importieren
           </p>
         </div>
-        <Button
-          className="w-full"
-          disabled={activities.isLoading || journalQuery.isLoading}
-          onClick={handleFullExport}
-        >
-          JSON-Backup herunterladen
-        </Button>
-      </div>
 
-      {/* ── Import (Coming Soon) ── */}
-      <div className="bg-card space-y-3 rounded-2xl border p-4 opacity-75">
-        <div className="flex items-center gap-2">
-          <h2 className="font-semibold">Aus Datei importieren</h2>
-          <span className="rounded-full bg-yellow-500/20 px-2 py-0.5 text-[10px] font-semibold text-yellow-600 dark:text-yellow-400">
-            Demnächst
-          </span>
+        {/* ── Data Summary ── */}
+        <div className="bg-card rounded-2xl border p-4">
+          <h2 className="mb-3 text-sm font-medium">Deine Daten</h2>
+          {activities.isLoading ? (
+            <div className="bg-muted h-12 animate-pulse rounded-lg" />
+          ) : (
+            <div className="grid-metrics text-center">
+              <div className="bg-secondary/40 rounded-xl p-3">
+                <p className="text-xl font-bold">{activityCount}</p>
+                <p className="text-muted-foreground text-xs">Aktivitäten</p>
+              </div>
+              <div className="bg-secondary/40 rounded-xl p-3">
+                <p className="text-xl font-bold">{journalCount}</p>
+                <p className="text-muted-foreground text-xs">Journaleinträge</p>
+              </div>
+              <div className="bg-secondary/40 rounded-xl p-3">
+                <p className="truncate text-sm font-bold">
+                  {earliestDate
+                    ? formatDateInTz(earliestDate, timezone, {
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "—"}
+                </p>
+                <p className="text-muted-foreground text-xs">Älteste Daten</p>
+              </div>
+            </div>
+          )}
         </div>
-        <p className="text-muted-foreground mt-0.5 text-xs">
-          Der Import folgt in einem zukünftigen Update. Du wirst damit
-          JSON-Backups wiederherstellen können, die aus dieser App exportiert
-          wurden.
-        </p>
-      </div>
-      </div>
 
-      <BottomNav />
+        {/* ── Export Cards ── */}
+        <div className="grid-panels">
+          <div className="bg-card space-y-3 rounded-2xl border p-4">
+            <div>
+              <p className="font-semibold">Tägliche Metriken</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">CSV-Export</p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={trendsSummary.isLoading}
+              onClick={handleExportMetrics}
+            >
+              CSV herunterladen
+            </Button>
+          </div>
+
+          <div className="bg-card space-y-3 rounded-2xl border p-4">
+            <div>
+              <p className="font-semibold">Aktivitäten</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {activityCount} Einträge · CSV
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={activities.isLoading}
+              onClick={handleExportActivities}
+            >
+              CSV herunterladen
+            </Button>
+          </div>
+
+          <div className="bg-card space-y-3 rounded-2xl border p-4">
+            <div>
+              <p className="font-semibold">Journal</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {journalCount} Einträge · CSV
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={journalQuery.isLoading}
+              onClick={handleExportJournal}
+            >
+              CSV herunterladen
+            </Button>
+          </div>
+
+          <div className="bg-card space-y-3 rounded-2xl border p-4">
+            <div>
+              <p className="font-semibold">Erweiterte Metriken</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {advMetricCount} Tage · CTL/ATL/TSB/ACWR · CSV
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={advancedMetrics.isLoading}
+              onClick={handleExportAdvancedMetrics}
+            >
+              CSV herunterladen
+            </Button>
+          </div>
+
+          <div className="bg-card space-y-3 rounded-2xl border p-4">
+            <div>
+              <p className="font-semibold">HRV-Analyse</p>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {hrvDayCount} Tage · Gleitender Durchschnitt + CV% · CSV
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={hrvData.isLoading}
+              onClick={handleExportHrv}
+            >
+              CSV herunterladen
+            </Button>
+          </div>
+        </div>
+
+        {/* ── Full JSON Backup ── */}
+        <div className="bg-card space-y-3 rounded-2xl border p-4">
+          <div>
+            <h2 className="font-semibold">Vollständiger Datenexport (JSON)</h2>
+            <p className="text-muted-foreground mt-0.5 text-sm">
+              Aktivitäten, Journal und Metriken in einer einzigen Backup-Datei
+              mit Schemaversion und Zeitstempel.
+            </p>
+          </div>
+          <Button
+            className="w-full"
+            disabled={activities.isLoading || journalQuery.isLoading}
+            onClick={handleFullExport}
+          >
+            JSON-Backup herunterladen
+          </Button>
+        </div>
+
+        {/* ── Import (Coming Soon) ── */}
+        <div className="bg-card space-y-3 rounded-2xl border p-4 opacity-75">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold">Aus Datei importieren</h2>
+            <span className="bg-caution/20 text-caution rounded-full px-2 py-0.5 text-[10px] font-semibold">
+              Demnächst
+            </span>
+          </div>
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            Der Import folgt in einem zukünftigen Update. Du wirst damit
+            JSON-Backups wiederherstellen können, die aus dieser App exportiert
+            wurden.
+          </p>
+        </div>
+      </div>
     </PageShell>
   );
 }

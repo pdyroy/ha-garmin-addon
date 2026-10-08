@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 
 import type { PatternCoverage } from "@acme/engine";
 import {
@@ -16,8 +17,8 @@ import { Button } from "@acme/ui/button";
 import { toast } from "@acme/ui/toast";
 
 import { PageShell } from "~/components/page-shell";
+import { decimalInputValue, parseDecimal } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 
 // ---------------------------------------------------------------------------
 // Strength log — movement pattern coverage
@@ -59,13 +60,6 @@ function todayIso(): string {
   return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
 }
 
-function parseOptionalNumber(raw: string): number | null {
-  const trimmed = raw.trim().replace(",", ".");
-  if (trimmed === "") return null;
-  const value = Number(trimmed);
-  return Number.isFinite(value) ? value : null;
-}
-
 // ---------------------------------------------------------------------------
 // Coverage tiles
 // ---------------------------------------------------------------------------
@@ -79,16 +73,28 @@ function CoverageTiles({ patterns }: { patterns: PatternCoverage[] }) {
           className={cn(
             "rounded-xl border p-3 transition-colors",
             p.covered
-              ? "border-emerald-600/50 bg-emerald-600/15"
+              ? "border-good/50 bg-good/15"
               : "bg-muted/40 border-border",
-            p.stale && "border-amber-500/70 bg-amber-500/15",
+            p.stale && "border-caution/70 bg-caution/15",
           )}
         >
           <div className="flex items-start justify-between gap-1">
             <span className="text-xs leading-tight font-medium">{p.label}</span>
-            <span aria-hidden="true" className="text-xs">
-              {p.stale ? "⚠️" : p.covered ? "✅" : "—"}
-            </span>
+            {p.stale ? (
+              <TriangleAlert
+                className="text-caution size-4"
+                aria-label="veraltet"
+              />
+            ) : p.covered ? (
+              <CircleCheck className="text-good size-4" aria-label="belastet" />
+            ) : (
+              <span
+                className="text-muted-foreground text-xs"
+                aria-label="offen"
+              >
+                —
+              </span>
+            )}
           </div>
           <p className="text-muted-foreground mt-1.5 text-[11px]">
             {p.covered ? `${p.sets} Sätze` : "nicht im Fenster"}
@@ -192,11 +198,11 @@ export default function StrengthPage() {
     for (const set of loggedForExercise?.sets ?? []) {
       const slot = next[set.setIndex - 1];
       if (!slot) continue;
-      slot.weightKg = set.weightKg == null ? "" : String(set.weightKg);
+      slot.weightKg = decimalInputValue(set.weightKg);
       slot.reps = String(set.reps);
       slot.durationSeconds =
         set.durationSeconds == null ? "" : String(set.durationSeconds);
-      slot.rpe = set.rpe == null ? "" : String(set.rpe);
+      slot.rpe = decimalInputValue(set.rpe);
     }
     return next;
   }, [loggedForExercise]);
@@ -233,10 +239,25 @@ export default function StrengthPage() {
     }[] = [];
 
     for (const [index, slot] of slots.entries()) {
-      const reps = parseOptionalNumber(slot.reps);
-      const weightKg = parseOptionalNumber(slot.weightKg);
-      const durationSeconds = parseOptionalNumber(slot.durationSeconds);
-      const rpe = parseOptionalNumber(slot.rpe);
+      const reps = parseDecimal(slot.reps);
+      const weightKg = parseDecimal(slot.weightKg);
+      const durationSeconds = parseDecimal(slot.durationSeconds);
+      const rpe = parseDecimal(slot.rpe);
+
+      const typo = (
+        [
+          [reps, "Wiederholungen"],
+          [weightKg, "Gewicht"],
+          [durationSeconds, "Dauer"],
+          [rpe, "RPE"],
+        ] as const
+      ).find(([v]) => v != null && Number.isNaN(v));
+      if (typo) {
+        toast.error(
+          `Satz ${index + 1}: ${typo[1]} ist keine Zahl — z. B. 62,5`,
+        );
+        return;
+      }
 
       // An untouched slot is not an error — the athlete fills as many as the
       // session had. A slot with a weight but no reps is a half-entry, and
@@ -320,7 +341,7 @@ export default function StrengthPage() {
             <>
               <CoverageTiles patterns={cov.patterns} />
               {cov.stalePatterns.length > 0 && (
-                <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs">
+                <p className="border-caution/50 bg-caution/10 rounded-xl border px-3 py-2 text-xs">
                   Länger als {cov.staleAfterDays} Tage nicht trainiert:{" "}
                   {cov.stalePatterns
                     .map((pattern) => PATTERN_LABELS[pattern])
@@ -419,11 +440,9 @@ export default function StrengthPage() {
                   {index + 1}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.5"
-                  min={0}
-                  max={1000}
+                  autoComplete="off"
                   value={slot.weightKg}
                   onChange={(e) =>
                     updateSlot(index, "weightKg", e.target.value)
@@ -461,11 +480,9 @@ export default function StrengthPage() {
                   />
                 )}
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.5"
-                  min={1}
-                  max={10}
+                  autoComplete="off"
                   value={slot.rpe}
                   onChange={(e) => updateSlot(index, "rpe", e.target.value)}
                   aria-label={`Satz ${index + 1} RPE`}
@@ -519,7 +536,8 @@ export default function StrengthPage() {
                         key={set.id}
                         className="bg-muted flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs"
                       >
-                        {set.weightKg != null && `${set.weightKg} kg × `}
+                        {set.weightKg != null &&
+                          `${decimalInputValue(set.weightKg)} kg × `}
                         {set.reps}
                         {set.durationSeconds != null &&
                           ` · ${set.durationSeconds}s`}
@@ -575,7 +593,6 @@ export default function StrengthPage() {
           )}
         </section>
       </div>
-      <BottomNav />
     </PageShell>
   );
 }

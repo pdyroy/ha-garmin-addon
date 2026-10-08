@@ -8,6 +8,22 @@
 @custom-variant light (&:where(.light, .light *));
 @custom-variant auto (&:where(.auto, .auto *));
 
+/* One page heading for every route. */
+@utility page-title {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* The standard surface: every card, panel and chart frame. */
+@utility panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+
 @utility container {
   margin-inline: auto;
   padding-inline: 2rem;
@@ -47,5 +63,74 @@
   }
   body {
     letter-spacing: var(--tracking-normal);
+  }
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* Numbers line up in every table, tile and chart label. */
+  .tabular,
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline-color: var(--ring);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Recharts, themed once for every chart: its defaults are fixed greys that
+   vanish on the dark surface. */
+@layer components {
+  .recharts-cartesian-axis-tick-value,
+  .recharts-polar-angle-axis-tick-value,
+  .recharts-label {
+    fill: var(--muted-foreground);
+    font-size: 11px;
+  }
+  .recharts-cartesian-axis-line,
+  .recharts-cartesian-axis-tick-line {
+    stroke: var(--border);
+  }
+  .recharts-cartesian-grid line,
+  .recharts-polar-grid line,
+  .recharts-polar-grid polygon {
+    stroke: var(--chart-grid);
+  }
+  .recharts-legend-item-text {
+    color: var(--muted-foreground) !important;
+    font-size: 12px;
+  }
+  .recharts-default-tooltip {
+    background-color: var(--popover) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    color: var(--popover-foreground);
+    font-size: 12px;
+  }
+  .recharts-tooltip-label {
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .recharts-tooltip-cursor {
+    fill: var(--muted);
+    opacity: 0.5;
+  }
+  .recharts-surface:focus,
+  .recharts-wrapper:focus,
+  .recharts-sector:focus {
+    outline: none;
   }
 }

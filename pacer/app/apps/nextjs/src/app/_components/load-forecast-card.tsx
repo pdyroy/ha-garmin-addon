@@ -34,11 +34,11 @@ const CONFIDENCE_LABELS: Record<string, string> = {
 };
 
 function tsbTone(tsb: number): { label: string; cls: string } {
-  if (tsb >= 25) return { label: "Sehr frisch", cls: "text-sky-400" };
-  if (tsb >= 5) return { label: "Frisch", cls: "text-emerald-400" };
+  if (tsb >= 25) return { label: "Sehr frisch", cls: "text-info" };
+  if (tsb >= 5) return { label: "Frisch", cls: "text-good" };
   if (tsb > -10) return { label: "Neutral", cls: "text-muted-foreground" };
-  if (tsb > -30) return { label: "Ermüdet", cls: "text-amber-400" };
-  return { label: "Sehr ermüdet", cls: "text-rose-400" };
+  if (tsb > -30) return { label: "Ermüdet", cls: "text-caution" };
+  return { label: "Sehr ermüdet", cls: "text-concern" };
 }
 
 /**
@@ -79,9 +79,7 @@ export function LoadForecastCard() {
         <p className="text-muted-foreground text-sm font-medium">
           Blick nach vorn
         </p>
-        <h2 className="mt-1 text-xl font-semibold">
-          {horizon}-Tage-Prognose
-        </h2>
+        <h2 className="mt-1 text-xl font-semibold">{horizon}-Tage-Prognose</h2>
         <p className="text-muted-foreground mt-1 text-xs">
           Wohin sich deine Form je nach Trainingswahl entwickelt.
         </p>
@@ -132,7 +130,7 @@ export function LoadForecastCard() {
               {data.raceWindow.startDayOffset}–{data.raceWindow.endDayOffset}
             </span>{" "}
             (Spitzen-TSB{" "}
-            <span className="font-semibold text-emerald-400 tabular-nums">
+            <span className="text-good font-semibold tabular-nums">
               +{data.raceWindow.peakTsb}
             </span>
             ).

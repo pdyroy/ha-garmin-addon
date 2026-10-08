@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Lightbulb, Search } from "lucide-react";
 
 import { cn } from "@acme/ui";
 import { toast } from "@acme/ui/toast";
 
+import { Glyph } from "~/components/glyph";
+import { PageShell } from "~/components/page-shell";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtNum, fmtPct } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { PageShell } from "~/components/page-shell";
-import { BottomNav } from "../_components/bottom-nav";
 import { SectionHeader } from "../_components/info-button";
 import { WhatsWorkingCard } from "../_components/whats-working-card";
 
@@ -23,22 +24,22 @@ const AI_SEVERITY_STYLES: Record<
   { border: string; bg: string; iconBg: string; badge: string }
 > = {
   info: {
-    border: "border-blue-500/30",
-    bg: "bg-blue-500/5",
-    iconBg: "bg-blue-500/20",
-    badge: "bg-blue-500/20 text-blue-400",
+    border: "border-info/30",
+    bg: "bg-info/5",
+    iconBg: "bg-info/20",
+    badge: "bg-info/20 text-info",
   },
   warn: {
-    border: "border-amber-500/30",
-    bg: "bg-amber-500/5",
-    iconBg: "bg-amber-500/20",
-    badge: "bg-amber-500/20 text-amber-400",
+    border: "border-caution/30",
+    bg: "bg-caution/5",
+    iconBg: "bg-caution/20",
+    badge: "bg-caution/20 text-caution",
   },
   critical: {
-    border: "border-red-500/30",
-    bg: "bg-red-500/5",
-    iconBg: "bg-red-500/20",
-    badge: "bg-red-500/20 text-red-400",
+    border: "border-concern/30",
+    bg: "bg-concern/5",
+    iconBg: "bg-concern/20",
+    badge: "bg-concern/20 text-concern",
   },
 };
 
@@ -156,8 +157,11 @@ function ProactiveInsightCard({
 
       {/* Action suggestion */}
       {insight.actionSuggestion && (
-        <div className="mt-3 rounded-xl bg-muted px-3 py-2 text-sm">
-          <span className="mr-1">💡</span>
+        <div className="bg-muted mt-3 rounded-xl px-3 py-2 text-sm">
+          <Lightbulb
+            className="text-primary mr-1.5 inline size-4 align-[-2px]"
+            aria-hidden
+          />
           <span className="text-foreground/80">
             Empfohlene Maßnahme: {insight.actionSuggestion}
           </span>
@@ -168,7 +172,7 @@ function ProactiveInsightCard({
       {!insight.isRead && (
         <button
           onClick={() => onMarkRead(insight.id)}
-          className="text-muted-foreground mt-3 text-xs underline underline-offset-2 hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground mt-3 text-xs underline underline-offset-2"
         >
           Als gelesen markieren
         </button>
@@ -194,24 +198,24 @@ const SEVERITY_STYLES: Record<
   { border: string; bg: string; iconBg: string }
 > = {
   alert: {
-    border: "border-red-500/30",
-    bg: "bg-red-500/5",
-    iconBg: "bg-red-500/20",
+    border: "border-concern/30",
+    bg: "bg-concern/5",
+    iconBg: "bg-concern/20",
   },
   warning: {
-    border: "border-orange-500/30",
-    bg: "bg-orange-500/5",
-    iconBg: "bg-orange-500/20",
+    border: "border-elevated/30",
+    bg: "bg-elevated/5",
+    iconBg: "bg-elevated/20",
   },
   positive: {
-    border: "border-green-500/30",
-    bg: "bg-green-500/5",
-    iconBg: "bg-green-500/20",
+    border: "border-good/30",
+    bg: "bg-good/5",
+    iconBg: "bg-good/20",
   },
   info: {
-    border: "border-blue-500/30",
-    bg: "bg-blue-500/5",
-    iconBg: "bg-blue-500/20",
+    border: "border-info/30",
+    bg: "bg-info/5",
+    iconBg: "bg-info/20",
   },
 };
 
@@ -436,7 +440,7 @@ function InsightCardUI({ insight }: { insight: InsightCard }) {
             style.iconBg,
           )}
         >
-          {insight.icon}
+          <Glyph emoji={insight.icon} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -565,172 +569,176 @@ export default function InsightsPage() {
     <div className="bg-background min-h-screen">
       <PageShell density="reading">
         <div className="space-y-4">
-        {/* ── Header ── */}
-        <div>
-          <h1 className="pl-12 text-2xl font-bold">Insights</h1>
-          <p className="text-muted-foreground text-sm">
-            {formatDateInTz(new Date(), timezone, {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            })}
-          </p>
-        </div>
-
-        {/* ── Proactive AI Insights ── */}
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <SectionHeader
-              title="KI-Insights"
-              info="Proaktive Insights, erzeugt durch evidenzbasierte Regeln, die deinen ACWR, TSB, deine HRV-Abweichung von der Baseline, dein Schlafdefizit, deine Ramp Rate und Interventionsmuster analysieren. Regeln lösen aus, wenn Schwellenwerte überschritten werden. Die Konfidenz spiegelt die Vollständigkeit der Daten wider."
-            />
-            <button
-              onClick={() => generateMutation.mutate()}
-              disabled={generateMutation.isPending}
-              className="rounded-lg bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-400 hover:bg-blue-500/30 disabled:opacity-50"
-            >
-              {generateMutation.isPending ? "Wird analysiert…" : "Insights aktualisieren"}
-            </button>
+          {/* ── Header ── */}
+          <div>
+            <h1 className="page-title">Insights</h1>
+            <p className="text-muted-foreground text-sm">
+              {formatDateInTz(new Date(), timezone, {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              })}
+            </p>
           </div>
-          {proactiveInsights.isLoading ? (
+
+          {/* ── Proactive AI Insights ── */}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <SectionHeader
+                title="KI-Insights"
+                info="Proaktive Insights, erzeugt durch evidenzbasierte Regeln, die deinen ACWR, TSB, deine HRV-Abweichung von der Baseline, dein Schlafdefizit, deine Ramp Rate und Interventionsmuster analysieren. Regeln lösen aus, wenn Schwellenwerte überschritten werden. Die Konfidenz spiegelt die Vollständigkeit der Daten wider."
+              />
+              <button
+                onClick={() => generateMutation.mutate()}
+                disabled={generateMutation.isPending}
+                className="bg-info/20 text-info hover:bg-info/30 rounded-lg px-3 py-1 text-xs font-medium disabled:opacity-50"
+              >
+                {generateMutation.isPending
+                  ? "Wird analysiert…"
+                  : "Insights aktualisieren"}
+              </button>
+            </div>
+            {proactiveInsights.isLoading ? (
+              <div className="space-y-3">
+                {[1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-card animate-pulse rounded-2xl border p-4"
+                  >
+                    <div className="bg-muted h-4 w-2/3 rounded" />
+                    <div className="bg-muted mt-2 h-3 w-full rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : proactiveInsights.data && proactiveInsights.data.length > 0 ? (
+              <div className="space-y-3">
+                {(proactiveInsights.data as ProactiveInsight[]).map(
+                  (insight) => (
+                    <ProactiveInsightCard
+                      key={insight.id}
+                      insight={insight}
+                      onMarkRead={(id) => markReadMutation.mutate({ id })}
+                    />
+                  ),
+                )}
+              </div>
+            ) : (
+              <div className="bg-card rounded-2xl border p-4 text-center">
+                <p className="text-muted-foreground text-sm">
+                  Noch keine KI-Insights. Tippe auf „Insights aktualisieren“, um
+                  die Analyse zu starten.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* ── What's working for you (learning loop) ── */}
+          <WhatsWorkingCard />
+
+          {/* ── Weekly Summary ── */}
+          {summary.isLoading ? (
+            <div className="bg-card animate-pulse rounded-2xl border p-4">
+              <div className="bg-muted h-4 w-32 rounded" />
+              <div className="grid-metrics mt-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="bg-muted h-14 rounded-lg" />
+                ))}
+              </div>
+            </div>
+          ) : summaryData ? (
+            <div className="bg-card rounded-2xl border p-4">
+              <SectionHeader
+                title="Diese Woche"
+                info="Wochenübersicht, die zentrale Metriken mit deinen persönlichen 30-Tage-Baselines vergleicht. Grün = besser als der Durchschnitt, Rot = darunter. Methode: Mittelwert der aktuellen Woche vs. 30-Tage-EMA-Baseline je Metrik (Schlaf, Aktivität, RHR, Stress, HRV). Schwelle: Abweichung >0,5 SD wird markiert. Quelle: Individuelles Monitoring mittels Z-Scores (Buchheit 2014)."
+                className="mb-3"
+              />
+              <div className="grid-metrics">
+                {summaryData.totalDays != null && (
+                  <div className="bg-muted/60 rounded-xl p-3 text-center">
+                    <p className="text-info text-xl font-bold">
+                      {summaryData.totalDays as number}
+                    </p>
+                    <p className="text-foreground/80 mt-0.5 text-[11px]">
+                      Erfasste Tage
+                    </p>
+                  </div>
+                )}
+                {summaryData.avgReadiness != null && (
+                  <div className="bg-muted/60 rounded-xl p-3 text-center">
+                    <p className="text-good text-xl font-bold">
+                      {Math.round(summaryData.avgReadiness as number)}
+                    </p>
+                    <p className="text-foreground/80 mt-0.5 text-[11px]">
+                      Ø Readiness
+                    </p>
+                  </div>
+                )}
+                {summaryData.avgSleepMinutes != null && (
+                  <div className="bg-muted/60 rounded-xl p-3 text-center">
+                    <p className="text-chart-4 text-xl font-bold">
+                      {fmtNum((summaryData.avgSleepMinutes as number) / 60, 1)}h
+                    </p>
+                    <p className="text-foreground/80 mt-0.5 text-[11px]">
+                      Ø Schlaf
+                    </p>
+                  </div>
+                )}
+                {summaryData.avgHrv != null && (
+                  <div className="bg-muted/60 rounded-xl p-3 text-center">
+                    <p className="text-primary text-xl font-bold">
+                      {Math.round(summaryData.avgHrv as number)}
+                    </p>
+                    <p className="text-foreground/80 mt-0.5 text-[11px]">
+                      Ø HRV
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {/* ── Insight Cards ── */}
+          {isLoading ? (
             <div className="space-y-3">
-              {[1, 2].map((i) => (
+              {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
                   className="bg-card animate-pulse rounded-2xl border p-4"
                 >
-                  <div className="bg-muted h-4 w-2/3 rounded" />
-                  <div className="bg-muted mt-2 h-3 w-full rounded" />
+                  <div className="flex items-start gap-3">
+                    <div className="bg-muted h-9 w-9 rounded-xl" />
+                    <div className="flex-1 space-y-2">
+                      <div className="bg-muted h-4 w-2/3 rounded" />
+                      <div className="bg-muted h-3 w-full rounded" />
+                      <div className="bg-muted h-3 w-3/4 rounded" />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
-          ) : proactiveInsights.data && proactiveInsights.data.length > 0 ? (
+          ) : insights.length > 0 ? (
             <div className="space-y-3">
-              {(proactiveInsights.data as ProactiveInsight[]).map((insight) => (
-                <ProactiveInsightCard
-                  key={insight.id}
-                  insight={insight}
-                  onMarkRead={(id) => markReadMutation.mutate({ id })}
-                />
+              <SectionHeader
+                title="Tägliche Insights"
+                info="Auffällige Muster und Anomalien Tag für Tag. Methode: Markiert Tage, an denen Metriken um >2 SD von der persönlichen 30-Tage-Baseline abweichen (Z-Score-Analyse). Sowohl positive Erfolge als auch Auffälligkeiten werden hervorgehoben. Anomaliequellen: HRV-Ausschläge, ungewöhnlicher RHR, Schlafstörungen, Änderungen der Trainingsbelastung. Quelle: Plews et al. (2013) HRV-Monitoring."
+              />
+              {insights.map((insight, i) => (
+                <InsightCardUI key={i} insight={insight} />
               ))}
             </div>
           ) : (
-            <div className="bg-card rounded-2xl border p-4 text-center">
-              <p className="text-muted-foreground text-sm">
-                Noch keine KI-Insights. Tippe auf „Insights aktualisieren“,
-                um die Analyse zu starten.
+            <div className="bg-card rounded-2xl border p-6 text-center">
+              <Search
+                className="text-muted-foreground mx-auto size-8"
+                aria-hidden
+              />
+              <p className="text-muted-foreground mt-2 text-sm">
+                Noch keine Insights verfügbar. Sobald mehr Daten vorliegen,
+                erscheinen hier deine persönlichen Insights.
               </p>
             </div>
           )}
         </div>
-
-        {/* ── What's working for you (learning loop) ── */}
-        <WhatsWorkingCard />
-
-        {/* ── Weekly Summary ── */}
-        {summary.isLoading ? (
-          <div className="bg-card animate-pulse rounded-2xl border p-4">
-            <div className="bg-muted h-4 w-32 rounded" />
-            <div className="mt-3 grid-metrics">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-muted h-14 rounded-lg" />
-              ))}
-            </div>
-          </div>
-        ) : summaryData ? (
-          <div className="bg-card rounded-2xl border p-4">
-            <SectionHeader
-              title="Diese Woche"
-              info="Wochenübersicht, die zentrale Metriken mit deinen persönlichen 30-Tage-Baselines vergleicht. Grün = besser als der Durchschnitt, Rot = darunter. Methode: Mittelwert der aktuellen Woche vs. 30-Tage-EMA-Baseline je Metrik (Schlaf, Aktivität, RHR, Stress, HRV). Schwelle: Abweichung >0,5 SD wird markiert. Quelle: Individuelles Monitoring mittels Z-Scores (Buchheit 2014)."
-              className="mb-3"
-            />
-            <div className="grid-metrics">
-              {summaryData.totalDays != null && (
-                <div className="bg-muted/60 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-blue-400">
-                    {summaryData.totalDays as number}
-                  </p>
-                  <p className="text-foreground/80 mt-0.5 text-[11px]">
-                    Erfasste Tage
-                  </p>
-                </div>
-              )}
-              {summaryData.avgReadiness != null && (
-                <div className="bg-muted/60 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-green-400">
-                    {Math.round(summaryData.avgReadiness as number)}
-                  </p>
-                  <p className="text-foreground/80 mt-0.5 text-[11px]">
-                    Ø Readiness
-                  </p>
-                </div>
-              )}
-              {summaryData.avgSleepMinutes != null && (
-                <div className="bg-muted/60 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-purple-400">
-                    {fmtNum((summaryData.avgSleepMinutes as number) / 60, 1)}h
-                  </p>
-                  <p className="text-foreground/80 mt-0.5 text-[11px]">
-                    Ø Schlaf
-                  </p>
-                </div>
-              )}
-              {summaryData.avgHrv != null && (
-                <div className="bg-muted/60 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-pink-400">
-                    {Math.round(summaryData.avgHrv as number)}
-                  </p>
-                  <p className="text-foreground/80 mt-0.5 text-[11px]">
-                    Ø HRV
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        {/* ── Insight Cards ── */}
-        {isLoading ? (
-          <div className="space-y-3">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="bg-card animate-pulse rounded-2xl border p-4"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="bg-muted h-9 w-9 rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                    <div className="bg-muted h-4 w-2/3 rounded" />
-                    <div className="bg-muted h-3 w-full rounded" />
-                    <div className="bg-muted h-3 w-3/4 rounded" />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : insights.length > 0 ? (
-          <div className="space-y-3">
-            <SectionHeader
-              title="Tägliche Insights"
-              info="Auffällige Muster und Anomalien Tag für Tag. Methode: Markiert Tage, an denen Metriken um >2 SD von der persönlichen 30-Tage-Baseline abweichen (Z-Score-Analyse). Sowohl positive Erfolge als auch Auffälligkeiten werden hervorgehoben. Anomaliequellen: HRV-Ausschläge, ungewöhnlicher RHR, Schlafstörungen, Änderungen der Trainingsbelastung. Quelle: Plews et al. (2013) HRV-Monitoring."
-            />
-            {insights.map((insight, i) => (
-              <InsightCardUI key={i} insight={insight} />
-            ))}
-          </div>
-        ) : (
-          <div className="bg-card rounded-2xl border p-6 text-center">
-            <p className="text-3xl">🔍</p>
-            <p className="text-muted-foreground mt-2 text-sm">
-              Noch keine Insights verfügbar. Sobald mehr Daten vorliegen,
-              erscheinen hier deine persönlichen Insights.
-            </p>
-          </div>
-        )}
-
-        </div>
-
-        <BottomNav />
       </PageShell>
     </div>
   );

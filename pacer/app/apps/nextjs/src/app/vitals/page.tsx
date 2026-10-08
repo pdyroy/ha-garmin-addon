@@ -16,11 +16,11 @@ import {
 
 import { cn } from "@acme/ui";
 
+import { Glyph } from "~/components/glyph";
+import { PageShell } from "~/components/page-shell";
 import { UI_LOCALE, useUserTimezone } from "~/lib/format-date";
 import { fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { PageShell } from "~/components/page-shell";
-import { BottomNav } from "../_components/bottom-nav";
 import { DateRangeSelector } from "../_components/date-range-selector";
 import { SectionHeader } from "../_components/info-button";
 import { IngressLink as Link } from "../_components/ingress-link";
@@ -36,19 +36,19 @@ const SPO2_STATUS: StatusConfig = {
   normal: {
     icon: "✅",
     label: "Normal",
-    cls: "bg-green-500/20 text-green-400 border-green-500/30",
+    cls: "bg-good/20 text-good border-good/30",
     desc: "SpO2 liegt im Normalbereich (≥95 %). Ausreichende Sauerstoffsättigung.",
   },
   low: {
     icon: "⚠️",
     label: "Niedrig",
-    cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    cls: "bg-caution/20 text-caution border-caution/30",
     desc: "SpO2 liegt bei 90–94 % nach absolutem klinischem Grenzwert — unabhängig von deiner persönlichen Baseline. Kann auf Höhenluft, eine leichte Erkrankung oder Übertraining hindeuten.",
   },
   critical: {
     icon: "🚨",
     label: "Kritisch",
-    cls: "bg-red-500/20 text-red-400 border-red-500/30",
+    cls: "bg-concern/20 text-concern border-concern/30",
     desc: "SpO2 liegt unter 90 % nach absolutem klinischem Grenzwert. Bei anhaltenden Werten ärztlichen Rat einholen.",
   },
   no_data: {
@@ -63,19 +63,19 @@ const RR_STATUS: StatusConfig = {
   normal: {
     icon: "✅",
     label: "Normal",
-    cls: "bg-green-500/20 text-green-400 border-green-500/30",
+    cls: "bg-good/20 text-good border-good/30",
     desc: "Atemfrequenz liegt nahe deiner Baseline. Gutes Erholungszeichen.",
   },
   elevated: {
     icon: "⚠️",
     label: "Erhöht",
-    cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    cls: "bg-caution/20 text-caution border-caution/30",
     desc: "Atemfrequenz liegt 3-7 % über der Baseline. Kann auf Stress oder eine beginnende Erkrankung hindeuten.",
   },
   high: {
     icon: "🔴",
     label: "Hoch",
-    cls: "bg-red-500/20 text-red-400 border-red-500/30",
+    cls: "bg-concern/20 text-concern border-concern/30",
     desc: "Atemfrequenz liegt >7 % über der Baseline. Starkes Signal für Erkrankung/Übertraining.",
   },
   no_data: {
@@ -90,19 +90,19 @@ const TEMP_STATUS: StatusConfig = {
   normal: {
     icon: "✅",
     label: "Normal",
-    cls: "bg-green-500/20 text-green-400 border-green-500/30",
+    cls: "bg-good/20 text-good border-good/30",
     desc: "Hauttemperatur liegt innerhalb von ±0,3 °C der Baseline.",
   },
   elevated: {
     icon: "⚠️",
     label: "Erhöht",
-    cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    cls: "bg-caution/20 text-caution border-caution/30",
     desc: "Abweichung der Hauttemperatur 0,3-0,8 °C. Kann auf eine beginnende Erkrankung oder hormonelle Schwankung hindeuten.",
   },
   high: {
     icon: "🔴",
     label: "Hoch",
-    cls: "bg-red-500/20 text-red-400 border-red-500/30",
+    cls: "bg-concern/20 text-concern border-concern/30",
     desc: "Abweichung der Hauttemperatur >0,8 °C über der Baseline. Starkes Krankheitssignal.",
   },
   no_data: {
@@ -117,19 +117,19 @@ const RHR_STATUS: StatusConfig = {
   normal: {
     icon: "✅",
     label: "Normal",
-    cls: "bg-green-500/20 text-green-400 border-green-500/30",
+    cls: "bg-good/20 text-good border-good/30",
     desc: "Ruhepuls liegt auf oder unter deiner 30-Tage-Baseline.",
   },
   elevated: {
     icon: "⚠️",
     label: "Erhöht",
-    cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    cls: "bg-caution/20 text-caution border-caution/30",
     desc: "Ruhepuls liegt 3-7 % über der Baseline. Erholung und Krankheitszeichen im Blick behalten.",
   },
   high: {
     icon: "🔴",
     label: "Hoch",
-    cls: "bg-red-500/20 text-red-400 border-red-500/30",
+    cls: "bg-concern/20 text-concern border-concern/30",
     desc: "Ruhepuls liegt >7 % über der Baseline. Erwäge Ruhe oder ein lockeres Training.",
   },
   no_data: {
@@ -144,19 +144,19 @@ const BODY_BATTERY_STATUS: StatusConfig = {
   normal: {
     icon: "✅",
     label: "Aufgeladen",
-    cls: "bg-green-500/20 text-green-400 border-green-500/30",
+    cls: "bg-good/20 text-good border-good/30",
     desc: "Der tägliche Body-Battery-Höchstwert liegt nahe oder über deiner 30-Tage-Baseline.",
   },
   low: {
     icon: "⚠️",
     label: "Niedrig",
-    cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    cls: "bg-caution/20 text-caution border-caution/30",
     desc: "Täglicher Höchstwert liegt 3-7 % unter der Baseline. Die Erholung könnte hinterherhinken.",
   },
   depleted: {
     icon: "🔴",
     label: "Erschöpft",
-    cls: "bg-red-500/20 text-red-400 border-red-500/30",
+    cls: "bg-concern/20 text-concern border-concern/30",
     desc: "Täglicher Höchstwert liegt >7 % unter der Baseline. Priorisiere Erholung.",
   },
   no_data: {
@@ -171,19 +171,19 @@ const STRESS_STATUS: StatusConfig = {
   normal: {
     icon: "✅",
     label: "Niedrig",
-    cls: "bg-green-500/20 text-green-400 border-green-500/30",
+    cls: "bg-good/20 text-good border-good/30",
     desc: "Stresswert liegt auf oder unter deiner 30-Tage-Baseline.",
   },
   elevated: {
     icon: "⚠️",
     label: "Erhöht",
-    cls: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    cls: "bg-caution/20 text-caution border-caution/30",
     desc: "Stress liegt 3-7 % über der Baseline. Die Erholungslast steigt.",
   },
   high: {
     icon: "🔴",
     label: "Hoch",
-    cls: "bg-red-500/20 text-red-400 border-red-500/30",
+    cls: "bg-concern/20 text-concern border-concern/30",
     desc: "Stress liegt >7 % über der Baseline. Erwäge, den Trainingsumfang zu reduzieren.",
   },
   no_data: {
@@ -253,15 +253,15 @@ function deviationClass(
   if (deviation === null || preference === null) return undefined;
 
   if (preference === "higher") {
-    if (deviation < -7) return "text-red-400";
-    if (deviation < -3) return "text-yellow-400";
-    if (deviation > 3) return "text-green-400";
+    if (deviation < -7) return "text-concern";
+    if (deviation < -3) return "text-caution";
+    if (deviation > 3) return "text-good";
     return undefined;
   }
 
-  if (deviation > 7) return "text-red-400";
-  if (deviation > 3) return "text-yellow-400";
-  if (deviation < -3) return "text-green-400";
+  if (deviation > 7) return "text-concern";
+  if (deviation > 3) return "text-caution";
+  if (deviation < -3) return "text-good";
   return undefined;
 }
 
@@ -349,7 +349,9 @@ function VitalMetricSection({
             status.cls,
           )}
         >
-          <span className="text-lg">{status.icon}</span>
+          <span className="text-lg">
+            <Glyph emoji={status.icon} />
+          </span>
           <div>
             <p className="text-sm font-semibold">{status.label}</p>
             <p className="text-[11px] opacity-80">{status.desc}</p>
@@ -459,7 +461,7 @@ function VitalMetricSection({
               />
               <Line
                 dataKey="avg"
-                stroke="#f59e0b"
+                stroke="var(--caution)"
                 strokeWidth={2}
                 strokeDasharray="4 2"
                 dot={false}
@@ -497,7 +499,7 @@ export default function VitalsPage() {
         {/* Header */}
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-xl font-bold">🫁 Vitalwerte</h1>
+            <h1 className="page-title">Vitalwerte</h1>
             <p className="text-muted-foreground text-xs">
               Blutsauerstoff, Atmung, Temperatur, Herzfrequenz, Body Battery,
               Stress und Körperzusammensetzung — die wichtigsten
@@ -506,9 +508,9 @@ export default function VitalsPage() {
           </div>
           <Link
             href="/hrv"
-            className="text-primary mt-1 rounded-md border px-2 py-1 text-xs whitespace-nowrap hover:bg-accent"
+            className="text-primary hover:bg-accent mt-1 rounded-md border px-2 py-1 text-xs whitespace-nowrap"
           >
-            💓 HRV
+            HRV
           </Link>
         </div>
 
@@ -537,12 +539,14 @@ export default function VitalsPage() {
               metric={data.spo2}
               statusConfig={SPO2_STATUS}
               unit="%"
-              color="#3b82f6"
+              color="var(--info)"
               chartName="SpO2"
               emptyMessage="Keine SpO2-Daten in diesem Zeitraum. Stelle sicher, dass Pulsoximetrie auf deinem Garmin aktiviert ist."
               preference="higher"
               yDomain={[88, 100]}
-              referenceLines={[{ y: 95, label: "95 %", color: "#ef4444" }]}
+              referenceLines={[
+                { y: 95, label: "95 %", color: "var(--concern)" },
+              ]}
             />
 
             <VitalMetricSection
@@ -551,7 +555,7 @@ export default function VitalsPage() {
               metric={data.restingHr}
               statusConfig={RHR_STATUS}
               unit="bpm"
-              color="#f97316"
+              color="var(--elevated)"
               chartName="RHR"
               emptyMessage="Keine Ruhepuls-Daten in diesem Zeitraum."
               preference="lower"
@@ -562,7 +566,7 @@ export default function VitalsPage() {
               info="Garmin Body Battery schätzt die verfügbare Energie aus Herzfrequenzvariabilität, Stress und Schlaf. Diese Karte nutzt den täglichen Höchstwert (body_battery_high, ersatzweise den Tagesendwert) auf einer Skala von 0-100. Höher ist besser."
               metric={data.bodyBattery}
               statusConfig={BODY_BATTERY_STATUS}
-              color="#22c55e"
+              color="var(--good)"
               chartName="Body Battery"
               emptyMessage="Keine Body-Battery-Daten in diesem Zeitraum."
               preference="higher"
@@ -575,7 +579,7 @@ export default function VitalsPage() {
               info="Garmins ganztägiger Stresswert schätzt die sympathische Belastung anhand der HRV. Niedrigerer Stress gegenüber deiner 30-Tage-Baseline ist besser; anhaltend erhöhte Werte können die Erholungsfähigkeit verringern."
               metric={data.stress}
               statusConfig={STRESS_STATUS}
-              color="#a855f7"
+              color="var(--chart-4)"
               chartName="Stress"
               emptyMessage="Keine Stresswert-Daten in diesem Zeitraum."
               preference="lower"
@@ -588,7 +592,7 @@ export default function VitalsPage() {
               metric={data.respirationRate}
               statusConfig={RR_STATUS}
               unit="brpm"
-              color="#10b981"
+              color="var(--good)"
               chartName="RR"
               emptyMessage="Keine Atemfrequenz-Daten in diesem Zeitraum."
               preference="lower"
@@ -600,7 +604,7 @@ export default function VitalsPage() {
               metric={data.skinTemp}
               statusConfig={TEMP_STATUS}
               unit="°C"
-              color="#f43f5e"
+              color="var(--concern)"
               chartName="Skin Temp"
               emptyMessage="Keine Hauttemperatur-Daten in diesem Zeitraum."
               preference={null}
@@ -613,7 +617,10 @@ export default function VitalsPage() {
                 info="Gewichts- und Körperfett-Trends benötigen eine kompatible Garmin-Index-Waage oder eine andere Quelle für Körperzusammensetzung. Das aktuelle daily_metric-Schema enthält keine Gewicht/Körperfett-Spalten, daher zeigt diese Karte bis dahin nur einen Platzhalter."
               />
               <div className="bg-card rounded-lg border p-4 text-center">
-                <div className="mb-2 text-3xl">⚖️</div>
+                <Glyph
+                  emoji="⚖️"
+                  className="text-muted-foreground mx-auto mb-2 size-8"
+                />
                 <p className="text-foreground text-sm font-semibold">
                   {data.bodyComposition.message}
                 </p>
@@ -627,7 +634,7 @@ export default function VitalsPage() {
             {/* ────── Science / WHOOP Context ────── */}
             <section className="bg-card rounded-lg border p-4">
               <h3 className="text-foreground mb-2 text-sm font-semibold">
-                🔬 Wie diese Vitalwerte die Erholung beeinflussen
+                Wie diese Vitalwerte die Erholung beeinflussen
               </h3>
               <div className="text-muted-foreground space-y-2 text-xs leading-relaxed">
                 <p>
@@ -637,37 +644,36 @@ export default function VitalsPage() {
                   geringere Readiness hin.
                 </p>
                 <p>
-                  <strong className="text-foreground">Body Battery</strong> — Ein
-                  niedrigerer Tageshöchstwert deutet auf unvollständige
+                  <strong className="text-foreground">Body Battery</strong> —
+                  Ein niedrigerer Tageshöchstwert deutet auf unvollständige
                   nächtliche Erholung oder erhöhte Stressbelastung hin, selbst
                   wenn der Trainingsumfang unverändert bleibt.
                 </p>
                 <p>
-                  <strong className="text-foreground">SpO2</strong> —
-                  Nächtliche Abfälle der Sauerstoffsättigung unter die Baseline
-                  korrelieren mit Höhenanpassungsstress, Schlafapnoe und
+                  <strong className="text-foreground">SpO2</strong> — Nächtliche
+                  Abfälle der Sauerstoffsättigung unter die Baseline korrelieren
+                  mit Höhenanpassungsstress, Schlafapnoe und
                   Übertrainingssyndrom (Millet et al., 2016).
                 </p>
                 <p>
-                  <strong className="text-foreground">Atemfrequenz</strong>{" "}
-                  — Eine erhöhte Atemfrequenz im Schlaf (&gt;2 Atemzüge/min über
+                  <strong className="text-foreground">Atemfrequenz</strong> —
+                  Eine erhöhte Atemfrequenz im Schlaf (&gt;2 Atemzüge/min über
                   der Baseline) ist einer der frühesten Biomarker für eine
                   beginnende Erkrankung und autonomen Stress, verwendet in
                   Buchheits (2014) Monitoring-Framework.
                 </p>
                 <p>
-                  <strong className="text-foreground">Hauttemperatur</strong>{" "}
-                  — WHOOPs Recovery-Modell gewichtet die Abweichung der
+                  <strong className="text-foreground">Hauttemperatur</strong> —
+                  WHOOPs Recovery-Modell gewichtet die Abweichung der
                   Handgelenk-Hauttemperatur stark. Eine Verschiebung um +0,5 °C
-                  sagt eine Erkrankung 1-2 Tage vor Symptombeginn voraus
-                  (Miller et al., 2018).
+                  sagt eine Erkrankung 1-2 Tage vor Symptombeginn voraus (Miller
+                  et al., 2018).
                 </p>
               </div>
             </section>
           </>
         )}
       </div>
-      <BottomNav />
     </PageShell>
   );
 }

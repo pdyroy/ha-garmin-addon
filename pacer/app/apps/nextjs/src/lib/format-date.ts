@@ -97,10 +97,10 @@ export function getGreeting(date: Date, timezone: string): string {
   }).format(date);
   const hour = Number.parseInt(rawHour, 10) % 24;
 
-  if (hour >= 5 && hour <= 11) return "Guten Morgen ☀️";
-  if (hour >= 12 && hour <= 16) return "Guten Tag 🌤️";
-  if (hour >= 17 && hour <= 21) return "Guten Abend 🌙";
-  return "Gute Nacht ✨";
+  if (hour >= 5 && hour <= 11) return "Guten Morgen";
+  if (hour >= 12 && hour <= 16) return "Guten Tag";
+  if (hour >= 17 && hour <= 21) return "Guten Abend";
+  return "Gute Nacht";
 }
 
 /**

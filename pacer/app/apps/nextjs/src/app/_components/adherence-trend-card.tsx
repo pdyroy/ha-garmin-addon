@@ -9,7 +9,7 @@ import type { RouterOutputs } from "@acme/api";
 import { cn } from "@acme/ui";
 import { Button } from "@acme/ui/button";
 
-import { useUserTimezone } from "~/lib/format-date";
+import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtPct } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
 
@@ -43,12 +43,12 @@ const STATUS_LABEL: Record<TrendStatus, string> = {
 };
 
 const STATUS_STYLE: Record<TrendStatus, string> = {
-  completed: "bg-green-500",
-  partial: "bg-green-500",
-  extra: "bg-green-500",
-  missed: "bg-red-500",
-  "no-plan": "bg-gray-400 dark:bg-gray-500",
-  "no-data": "bg-gray-200 dark:bg-gray-700",
+  completed: "bg-good",
+  partial: "bg-good",
+  extra: "bg-good",
+  missed: "bg-concern",
+  "no-plan": "bg-muted-foreground/40",
+  "no-data": "bg-muted",
 };
 
 function isoDayInTimezone(date: Date, timezone: string): string {
@@ -162,9 +162,14 @@ function formatDeviation(point: TrendPoint | null): string {
   return `Geplant ${planned} Min., tatsächlich ${actual} Min. (${deltaLabel})`;
 }
 
-function cellLabel(cell: Cell): string {
+function cellLabel(cell: Cell, timezone: string): string {
   const status = cell.point?.status ?? "no-data";
-  return `${cell.date}: ${STATUS_LABEL[status]}. ${formatDeviation(cell.point)}`;
+  const day = formatDateInTz(cell.date, timezone, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+  return `${day}: ${STATUS_LABEL[status]}. ${formatDeviation(cell.point)}`;
 }
 
 function AdherenceSkeleton({ days }: { days: WindowDays }) {
@@ -172,7 +177,7 @@ function AdherenceSkeleton({ days }: { days: WindowDays }) {
     <section
       aria-busy="true"
       aria-label="Plantreue-Trend wird geladen"
-      className="bg-card animate-pulse rounded-2xl border p-5"
+      className="panel animate-pulse p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="bg-muted h-6 w-40 rounded-full" />
@@ -224,8 +229,8 @@ export function AdherenceTrendCard({ userId }: { userId: string }) {
 
   if (query.isError) {
     return (
-      <section className="bg-card rounded-2xl border p-5 text-center">
-        <h2 className="text-lg font-semibold">Plantreue-Trend nicht verfügbar</h2>
+      <section className="panel p-5">
+        <h2 className="font-medium">Plantreue-Trend nicht verfügbar</h2>
         <p className="text-muted-foreground mt-2 text-sm">
           Pacer konnte deinen Plantreue-Trend nicht laden. Bitte versuche es
           erneut.
@@ -241,56 +246,54 @@ export function AdherenceTrendCard({ userId }: { userId: string }) {
   }
 
   return (
-    <section
-      className="bg-card rounded-2xl border p-5 shadow-sm"
-      data-testid="adherence-trend-card"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-muted-foreground text-sm font-medium">
-            {sourceLabel}
-          </p>
-          <h2 className="mt-1 text-xl font-semibold">{title}</h2>
+    <section className="panel p-5" data-testid="adherence-trend-card">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium">{title}</h2>
+          <p className="text-muted-foreground text-xs">{sourceLabel}</p>
         </div>
         <div
-          className="bg-muted inline-flex w-fit rounded-full p-1"
-          aria-label="Plantreue-Zeitraum"
+          className="bg-muted inline-flex shrink-0 rounded-lg p-0.5"
+          role="group"
+          aria-label="Zeitraum"
         >
           {WINDOWS.map((windowDays) => (
-            <Button
+            <button
               key={windowDays}
               type="button"
-              size="sm"
-              variant={days === windowDays ? "default" : "ghost"}
-              className="h-7 rounded-full px-3 text-xs"
+              className={cn(
+                "focus-visible:ring-ring h-7 rounded-md px-2.5 text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                days === windowDays
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
               aria-pressed={days === windowDays}
               onClick={() => setDays(windowDays)}
             >
               {windowDays} T
-            </Button>
+            </button>
           ))}
         </div>
       </div>
 
       {points.length === 0 ? (
         <p className="text-muted-foreground mt-5 rounded-xl border border-dashed p-4 text-sm">
-          Die Plantreue-Verfolgung beginnt nach deiner ersten
-          Coach-Empfehlung. Öffne die heutige Empfehlung oben, um
-          loszulegen.
+          Die Plantreue-Verfolgung beginnt nach deiner ersten Coach-Empfehlung.
+          Öffne die heutige Empfehlung oben, um loszulegen.
         </p>
       ) : (
         <>
           <div className="mt-5 flex items-end gap-3">
             <div
-              className="text-4xl font-bold tabular-nums"
+              className="text-3xl font-semibold tracking-tight tabular-nums"
               aria-label={`Plantreue-Rate ${rate} Prozent`}
               data-testid="adherence-rate"
             >
               {fmtPct(rate, 0)}
             </div>
             <p className="text-muted-foreground pb-1 text-sm">
-              Plantreue-Rate · {streak} {streak === 1 ? "Tag" : "Tage"}{" "}
-              aktuelle Serie
+              Plantreue-Rate · {streak} {streak === 1 ? "Tag" : "Tage"} aktuelle
+              Serie
             </p>
           </div>
 
@@ -306,14 +309,14 @@ export function AdherenceTrendCard({ userId }: { userId: string }) {
                   key={cell.date}
                   type="button"
                   className={cn(
-                    "focus-visible:ring-ring h-9 min-w-0 flex-1 rounded-sm transition-transform hover:scale-y-110 focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-ring h-8 min-w-0 flex-1 rounded-[3px] transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none",
                     selectedCell?.date === cell.date
-                      ? "ring-ring ring-2"
+                      ? "ring-foreground/60 ring-offset-card ring-2 ring-offset-1"
                       : null,
                     STATUS_STYLE[status],
                   )}
-                  title={cellLabel(cell)}
-                  aria-label={cellLabel(cell)}
+                  title={cellLabel(cell, timezone)}
+                  aria-label={cellLabel(cell, timezone)}
                   aria-pressed={selectedCell?.date === cell.date}
                   onClick={() => setSelectedDate(cell.date)}
                   onFocus={() => setSelectedDate(cell.date)}
@@ -325,22 +328,25 @@ export function AdherenceTrendCard({ userId }: { userId: string }) {
           </div>
 
           {selectedCell ? (
-            <p className="bg-popover text-popover-foreground mt-3 rounded-lg border px-3 py-2 text-xs shadow-sm">
-              {cellLabel(selectedCell)}
+            <p
+              className="text-muted-foreground mt-3 text-xs"
+              aria-live="polite"
+            >
+              {cellLabel(selectedCell, timezone)}
             </p>
           ) : null}
 
           <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <span>
-              <span className="mr-1 inline-block h-2 w-2 rounded-sm bg-green-500" />
+              <span className="bg-good mr-1 inline-block h-2 w-2 rounded-sm" />
               Positiv
             </span>
             <span>
-              <span className="mr-1 inline-block h-2 w-2 rounded-sm bg-red-500" />
+              <span className="bg-concern mr-1 inline-block h-2 w-2 rounded-sm" />
               Verpasst
             </span>
             <span>
-              <span className="mr-1 inline-block h-2 w-2 rounded-sm bg-gray-400" />
+              <span className="bg-muted-foreground/40 mr-1 inline-block h-2 w-2 rounded-sm" />
               Kein Plan
             </span>
             <span>

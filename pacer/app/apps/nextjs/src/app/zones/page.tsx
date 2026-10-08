@@ -20,10 +20,10 @@ import {
 
 import { cn } from "@acme/ui";
 
+import { Glyph } from "~/components/glyph";
 import { PageShell } from "~/components/page-shell";
 import { fmtDelta, fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
-import { BottomNav } from "../_components/bottom-nav";
 import { SectionHeader } from "../_components/info-button";
 
 /* ─────────────── constants ─────────────── */
@@ -49,11 +49,11 @@ function formatSportLabel(sportType: string): string {
 }
 
 const ZONE_COLORS: Record<string, string> = {
-  z1: "#94a3b8",
-  z2: "#22c55e",
-  z3: "#eab308",
-  z4: "#f97316",
-  z5: "#ef4444",
+  z1: "var(--muted-foreground)",
+  z2: "var(--good)",
+  z3: "var(--caution)",
+  z4: "var(--elevated)",
+  z5: "var(--concern)",
 };
 
 const ZONE_LABELS: Record<string, string> = {
@@ -65,12 +65,12 @@ const ZONE_LABELS: Record<string, string> = {
 };
 
 const SPORT_COLORS: Record<string, string> = {
-  running: "#3b82f6",
-  walking: "#22c55e",
-  strength: "#a855f7",
-  yoga: "#ec4899",
-  tennis: "#f59e0b",
-  other: "#6b7280",
+  running: "var(--info)",
+  walking: "var(--good)",
+  strength: "var(--chart-4)",
+  yoga: "var(--primary)",
+  tennis: "var(--caution)",
+  other: "var(--muted-foreground)",
 };
 
 // Display-only translations for the SPORT_COLORS enum keys — the keys
@@ -190,18 +190,18 @@ function percentZones(
 
 function heatColor(minutes: number): string {
   if (minutes === 0) return "bg-muted";
-  if (minutes < 30) return "bg-green-900";
-  if (minutes < 60) return "bg-green-700";
-  if (minutes < 90) return "bg-green-600";
-  return "bg-green-400";
+  if (minutes < 30) return "bg-good/15";
+  if (minutes < 60) return "bg-good";
+  if (minutes < 90) return "bg-good";
+  return "bg-good";
 }
 
 function piLabel(pi: number): { text: string; color: string } {
-  if (pi >= 2.0) return { text: "Gut polarisiert ✓", color: "text-green-400" };
-  if (pi >= 1.5) return { text: "Pyramidal — OK", color: "text-yellow-400" };
+  if (pi >= 2.0) return { text: "Gut polarisiert", color: "text-good" };
+  if (pi >= 1.5) return { text: "Pyramidal — OK", color: "text-caution" };
   return {
     text: "Threshold-lastig — mehr lockere Tage einbauen",
-    color: "text-red-400",
+    color: "text-concern",
   };
 }
 
@@ -209,10 +209,7 @@ function piLabel(pi: number): { text: string; color: string } {
 
 function ChartSkeleton({ h = 300 }: { h?: number }) {
   return (
-    <div
-      className="bg-muted animate-pulse rounded-lg"
-      style={{ height: h }}
-    />
+    <div className="bg-muted animate-pulse rounded-lg" style={{ height: h }} />
   );
 }
 
@@ -400,8 +397,8 @@ export default function ZoneAnalysisPage() {
             text: `Zone-2-Zeit hat sich im Zeitraum von ${fmtNum(firstZ2, 0)} % auf ${fmtNum(lastZ2, 0)} % ${lastZ2 > firstZ2 ? "erhöht" : "verringert"}`,
             color:
               lastZ2 > firstZ2
-                ? "border-green-500/40 bg-green-500/10"
-                : "border-yellow-500/40 bg-yellow-500/10",
+                ? "border-good/40 bg-good/10"
+                : "border-caution/40 bg-caution/10",
           });
         }
       }
@@ -417,10 +414,10 @@ export default function ZoneAnalysisPage() {
           text: `Polarisationsindex liegt bei ${fmtNum(pi, 2)} — ${info.text}`,
           color:
             pi >= 2.0
-              ? "border-green-500/40 bg-green-500/10"
+              ? "border-good/40 bg-good/10"
               : pi >= 1.5
-                ? "border-yellow-500/40 bg-yellow-500/10"
-                : "border-red-500/40 bg-red-500/10",
+                ? "border-caution/40 bg-caution/10"
+                : "border-concern/40 bg-concern/10",
         });
       }
     }
@@ -445,8 +442,8 @@ export default function ZoneAnalysisPage() {
           text: `Effizienz hat sich um ${fmtNum(Math.abs(pctChange), 1)} % ${pctChange >= 0 ? "verbessert" : "verschlechtert"} — ${pctChange >= 0 ? "du wirst bei gleicher Herzfrequenz schneller" : "prüfe Erholung und lockeres Volumen"}`,
           color:
             pctChange >= 0
-              ? "border-blue-500/40 bg-blue-500/10"
-              : "border-red-500/40 bg-red-500/10",
+              ? "border-info/40 bg-info/10"
+              : "border-concern/40 bg-concern/10",
         });
       }
     }
@@ -483,7 +480,7 @@ export default function ZoneAnalysisPage() {
         items.push({
           icon: "🏆",
           text: `Konsistenteste Woche: ${formatWeek(best.weekLabel)} (${best.count} Aktivitäten, ${fmtNum(best.minutes, 0)} Min.)`,
-          color: "border-purple-500/40 bg-purple-500/10",
+          color: "border-chart-4/40 bg-chart-4/10",
         });
       }
     }
@@ -534,7 +531,7 @@ export default function ZoneAnalysisPage() {
     <PageShell density="data">
       {/* ── Header ── */}
       <div className="mb-8">
-        <h1 className="pl-12 text-2xl font-bold">Zonen-Analyse</h1>
+        <h1 className="page-title">Zonen-Analyse</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           HF-Zonenverteilung, Polarisationsverlauf und Effizienztrends
         </p>
@@ -594,519 +591,557 @@ export default function ZoneAnalysisPage() {
 
         {/* ═══════════ Section 1: Weekly Zone Distribution ═══════════ */}
         <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Wöchentliche Zeit in den Zonen"
-          info="Zeigt die Minuten pro Woche in jeder Herzfrequenzzone. Die Zonen stammen aus Garmins Firstbeat-HF-Zonenklassifikation. Zone 1 (Erholung) und Zone 2 (Aerob) bauen deine Basis auf — hier sind 80 % das Ziel. Zone 3 (Tempo) verbessert die Laktatschwelle. Zone 4–5 steigern den VO2max. Methode: Summe des hrZoneMinutes-JSON-Felds pro Aktivität, gruppiert nach ISO-Woche."
-          className="mb-3"
-        />
-        {weeklyZones.isLoading ? (
-          <ChartSkeleton />
-        ) : weeklyZoneChartData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={weeklyZoneChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis
-                dataKey="week"
-                tickFormatter={formatWeek}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                interval="preserveStartEnd"
-              />
-              <YAxis
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                width={40}
-                label={{
-                  value: "min",
-                  angle: -90,
-                  position: "insideLeft",
-                  fill: "var(--muted-foreground)",
-                  fontSize: 10,
-                }}
-              />
-              <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                labelFormatter={(label: unknown) =>
-                  typeof label === "string" ? formatWeek(label) : String(label)
-                }
-                formatter={(value: unknown, name: unknown) => [
-                  `${typeof value === "number" ? fmtNum(value, 0) : String(value)} min`,
-                  typeof name === "string"
-                    ? (ZONE_LABELS[name] ?? name)
-                    : String(name),
-                ]}
-              />
-              <Legend
-                formatter={(value: unknown) =>
-                  typeof value === "string"
-                    ? (ZONE_LABELS[value] ?? value)
-                    : String(value)
-                }
-                wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }}
-              />
-              {(["z1", "z2", "z3", "z4", "z5"] as const).map((z) => (
-                <Bar
-                  isAnimationActive={false}
-                  key={z}
-                  dataKey={z}
-                  stackId="zones"
-                  fill={ZONE_COLORS[z]}
-                  name={z}
+          <SectionHeader
+            title="Wöchentliche Zeit in den Zonen"
+            info="Zeigt die Minuten pro Woche in jeder Herzfrequenzzone. Die Zonen stammen aus Garmins Firstbeat-HF-Zonenklassifikation. Zone 1 (Erholung) und Zone 2 (Aerob) bauen deine Basis auf — hier sind 80 % das Ziel. Zone 3 (Tempo) verbessert die Laktatschwelle. Zone 4–5 steigern den VO2max. Methode: Summe des hrZoneMinutes-JSON-Felds pro Aktivität, gruppiert nach ISO-Woche."
+            className="mb-3"
+          />
+          {weeklyZones.isLoading ? (
+            <ChartSkeleton />
+          ) : weeklyZoneChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={weeklyZoneChartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="week"
+                  tickFormatter={formatWeek}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  interval="preserveStartEnd"
                 />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">
-            Keine wöchentlichen Zonendaten verfügbar
-          </p>
-        )}
-      </div>
-
-      {/* ═══════════ Section 2: Polarization Index ═══════════ */}
-      <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Trainingspolarisation (Seiler 80/20-Modell)"
-          info="Misst, wie gut dein Training der 80/20-Regel folgt. Formel: PI = ln(1/Σpi²), wobei pi = Zeitanteil in jedem Zonenbereich (leicht/moderat/hart). PI > 2,0 = gut polarisiert, 1,5–2,0 = pyramidal, < 1,5 = threshold-lastig (höheres Verletzungsrisiko). Quelle: Seiler S, Polarized Training Distribution."
-          subtitle="PI > 2,0 = gut polarisiert · 1,5–2,0 = pyramidal · < 1,5 = threshold-lastig"
-          className="mb-3"
-        />
-        {polarization.isLoading ? (
-          <ChartSkeleton />
-        ) : polarizationChartData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <ComposedChart data={polarizationChartData}>
-              <defs>
-                <linearGradient id="easyGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#22c55e" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#22c55e" stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="modGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#eab308" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#eab308" stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="hardGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#ef4444" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis
-                dataKey="week"
-                tickFormatter={formatWeek}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                interval="preserveStartEnd"
-              />
-              <YAxis
-                yAxisId="pct"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                width={48}
-                domain={[0, 100]}
-                ticks={[0, 25, 50, 75, 100]}
-                allowDataOverflow
-                tickFormatter={(v: number) => `${v}%`}
-              />
-              <YAxis
-                yAxisId="pi"
-                orientation="right"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                width={36}
-                domain={[0, 4]}
-                label={{
-                  value: "PI",
-                  angle: 90,
-                  position: "insideRight",
-                  fill: "var(--muted-foreground)",
-                  fontSize: 10,
-                }}
-              />
-              <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                labelFormatter={(label: unknown) =>
-                  typeof label === "string" ? formatWeek(label) : String(label)
-                }
-                formatter={(value: unknown, name: unknown) => {
-                  const v =
-                    typeof value === "number" ? fmtNum(value, 1) : String(value);
-                  const n = String(name);
-                  if (n === "polarizationIndex") return [`${v}`, "PI"];
-                  return [`${v}%`, n];
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }} />
-              <ReferenceLine
-                yAxisId="pi"
-                y={2.0}
-                stroke="#22c55e"
-                strokeDasharray="6 3"
-                label={{
-                  value: "PI = 2,0",
-                  fill: "#22c55e",
-                  fontSize: 10,
-                  position: "right",
-                }}
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="pct"
-                type="monotone"
-                dataKey="easyPct"
-                stackId="pct"
-                stroke="#22c55e"
-                fill="url(#easyGrad)"
-                name="Leicht %"
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="pct"
-                type="monotone"
-                dataKey="moderatePct"
-                stackId="pct"
-                stroke="#eab308"
-                fill="url(#modGrad)"
-                name="Moderat %"
-              />
-              <Area
-                isAnimationActive={false}
-                yAxisId="pct"
-                type="monotone"
-                dataKey="hardPct"
-                stackId="pct"
-                stroke="#ef4444"
-                fill="url(#hardGrad)"
-                name="Hart %"
-              />
-              <Line
-                yAxisId="pi"
-                type="monotone"
-                dataKey="polarizationIndex"
-                stroke="var(--foreground)"
-                strokeWidth={2}
-                strokeDasharray="6 3"
-                dot={false}
-                name="polarizationIndex"
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">
-            Keine Polarisationsdaten verfügbar
-          </p>
-        )}
-      </div>
-
-      {/* ═══════════ Section 3: Monthly Zone Trend ═══════════ */}
-      <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Monatliche Verschiebung der Zonenverteilung"
-          info="Verfolgt die monatliche Entwicklung der Zonenverteilung als gestapeltes Flächendiagramm mit dem prozentualen Zeitanteil je Zone. Eine gesunde Entwicklung zeigt einen steigenden Zone-2-Anteil über die Zeit, ergänzt durch periodische hochintensive Blöcke. Methode: Monatliche Aggregation der Zonenminuten, umgerechnet in Prozent. Quelle: Analyse der langfristigen Trainingsstruktur."
-          className="mb-3"
-        />
-        {zoneTrends.isLoading ? (
-          <ChartSkeleton />
-        ) : zoneTrendChartData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={zoneTrendChartData}>
-              <defs>
+                <YAxis
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  width={40}
+                  label={{
+                    value: "min",
+                    angle: -90,
+                    position: "insideLeft",
+                    fill: "var(--muted-foreground)",
+                    fontSize: 10,
+                  }}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  labelFormatter={(label: unknown) =>
+                    typeof label === "string"
+                      ? formatWeek(label)
+                      : String(label)
+                  }
+                  formatter={(value: unknown, name: unknown) => [
+                    `${typeof value === "number" ? fmtNum(value, 0) : String(value)} min`,
+                    typeof name === "string"
+                      ? (ZONE_LABELS[name] ?? name)
+                      : String(name),
+                  ]}
+                />
+                <Legend
+                  formatter={(value: unknown) =>
+                    typeof value === "string"
+                      ? (ZONE_LABELS[value] ?? value)
+                      : String(value)
+                  }
+                  wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }}
+                />
                 {(["z1", "z2", "z3", "z4", "z5"] as const).map((z) => (
-                  <linearGradient
+                  <Bar
+                    isAnimationActive={false}
                     key={z}
-                    id={`zt-${z}`}
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
+                    dataKey={z}
+                    stackId="zones"
+                    fill={ZONE_COLORS[z]}
+                    name={z}
+                  />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              Keine wöchentlichen Zonendaten verfügbar
+            </p>
+          )}
+        </div>
+
+        {/* ═══════════ Section 2: Polarization Index ═══════════ */}
+        <div className="bg-card rounded-2xl border p-4">
+          <SectionHeader
+            title="Trainingspolarisation (Seiler 80/20-Modell)"
+            info="Misst, wie gut dein Training der 80/20-Regel folgt. Formel: PI = ln(1/Σpi²), wobei pi = Zeitanteil in jedem Zonenbereich (leicht/moderat/hart). PI > 2,0 = gut polarisiert, 1,5–2,0 = pyramidal, < 1,5 = threshold-lastig (höheres Verletzungsrisiko). Quelle: Seiler S, Polarized Training Distribution."
+            subtitle="PI > 2,0 = gut polarisiert · 1,5–2,0 = pyramidal · < 1,5 = threshold-lastig"
+            className="mb-3"
+          />
+          {polarization.isLoading ? (
+            <ChartSkeleton />
+          ) : polarizationChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <ComposedChart data={polarizationChartData}>
+                <defs>
+                  <linearGradient id="easyGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop
                       offset="5%"
-                      stopColor={ZONE_COLORS[z]}
-                      stopOpacity={0.7}
+                      stopColor="var(--good)"
+                      stopOpacity={0.5}
                     />
                     <stop
                       offset="95%"
-                      stopColor={ZONE_COLORS[z]}
-                      stopOpacity={0.2}
+                      stopColor="var(--good)"
+                      stopOpacity={0.05}
                     />
                   </linearGradient>
-                ))}
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis
-                dataKey="month"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                interval="preserveStartEnd"
-              />
-              <YAxis
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                width={48}
-                domain={[0, 100]}
-                ticks={[0, 25, 50, 75, 100]}
-                allowDataOverflow
-                tickFormatter={(v: number) => `${v}%`}
-              />
-              <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                formatter={(value: unknown, name: unknown) => [
-                  `${typeof value === "number" ? fmtNum(value, 1) : String(value)}%`,
-                  typeof name === "string"
-                    ? (ZONE_LABELS[name.replace("Pct", "")] ?? name)
-                    : String(name),
-                ]}
-              />
-              <Legend
-                formatter={(value: unknown) => {
-                  const v = String(value);
-                  return ZONE_LABELS[v.replace("Pct", "")] ?? v;
-                }}
-                wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }}
-              />
-              {(["z1Pct", "z2Pct", "z3Pct", "z4Pct", "z5Pct"] as const).map(
-                (key) => {
-                  const z = key.replace("Pct", "");
-                  return (
-                    <Area
-                      isAnimationActive={false}
-                      key={key}
-                      type="monotone"
-                      dataKey={key}
-                      stackId="zones"
-                      stroke={ZONE_COLORS[z]}
-                      fill={`url(#zt-${z})`}
-                      name={key}
+                  <linearGradient id="modGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor="var(--caution)"
+                      stopOpacity={0.5}
                     />
-                  );
-                },
-              )}
-            </AreaChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">
-            Keine monatlichen Zonentrend-Daten verfügbar
-          </p>
-        )}
-      </div>
-
-      {/* ═══════════ Section 4: Efficiency Trend ═══════════ */}
-      <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Pace/HF-Effizienz (höher = fitter)"
-          info="Der kardiale Effizienzindex misst die Verbesserung der aeroben Fitness über die Zeit. Formel: Effizienz = (Geschwindigkeit in m/s ÷ ØHF) × 1000. Höhere Werte = mehr zurückgelegte Strecke pro Herzschlag. Die Trendlinie nutzt lineare Regression (y = mx + b), um die prozentuale Verbesserung darzustellen. Quelle: Laufökonomie als Geschwindigkeit pro HF-Einheit."
-          className="mb-1"
-        />
-        {efficiencyTrendLine && (
-          <p className="text-muted-foreground mb-3 text-[11px]">
-            {fmtDelta(efficiencyTrendLine.pctImprovement, 1)} %{" "}
-            {efficiencyTrendLine.pctImprovement >= 0
-              ? "Verbesserung"
-              : "Rückgang"}{" "}
-            in diesem Zeitraum
-          </p>
-        )}
-        {efficiency.isLoading ? (
-          <ChartSkeleton />
-        ) : efficiencyChartData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <ComposedChart data={efficiencyChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis
-                dataKey="date"
-                tickFormatter={formatWeek}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                interval="preserveStartEnd"
-                name="Datum"
-              />
-              <YAxis
-                dataKey="efficiencyIndex"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                width={48}
-                name="Effizienz"
-                label={{
-                  value: "Effizienzindex (m·bpm⁻¹ × 1000)",
-                  angle: -90,
-                  position: "insideLeft",
-                  fill: "var(--muted-foreground)",
-                  fontSize: 10,
-                  offset: 0,
-                  style: { textAnchor: "middle" },
-                }}
-              />
-              <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                formatter={(value: unknown, name: unknown) => [
-                  typeof value === "number" ? fmtNum(value, 3) : String(value),
-                  String(name),
-                ]}
-                labelFormatter={(label: unknown) =>
-                  typeof label === "string" ? formatWeek(label) : String(label)
-                }
-              />
-              <Line
-                type="monotone"
-                dataKey="efficiencyIndex"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                dot={({ cx, cy, payload }) => {
-                  if (cx == null || cy == null) return <></>;
-                  const hr = (payload as { avgHr?: number }).avgHr ?? 120;
-                  const t = Math.min(1, Math.max(0, (hr - 100) / 80));
-                  const r = Math.round(59 + t * 180);
-                  const g = Math.round(130 - t * 80);
-                  const b = Math.round(246 - t * 180);
-                  return (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={4}
-                      fill={`rgb(${r},${g},${b})`}
+                    <stop
+                      offset="95%"
+                      stopColor="var(--caution)"
+                      stopOpacity={0.05}
                     />
-                  );
-                }}
-                name="Effizienz"
-              />
-              {efficiencyTrendLine && (
+                  </linearGradient>
+                  <linearGradient id="hardGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor="var(--concern)"
+                      stopOpacity={0.5}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--concern)"
+                      stopOpacity={0.05}
+                    />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="week"
+                  tickFormatter={formatWeek}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  yAxisId="pct"
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  width={48}
+                  domain={[0, 100]}
+                  ticks={[0, 25, 50, 75, 100]}
+                  allowDataOverflow
+                  tickFormatter={(v: number) => `${v}%`}
+                />
+                <YAxis
+                  yAxisId="pi"
+                  orientation="right"
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  width={36}
+                  domain={[0, 4]}
+                  label={{
+                    value: "PI",
+                    angle: 90,
+                    position: "insideRight",
+                    fill: "var(--muted-foreground)",
+                    fontSize: 10,
+                  }}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  labelFormatter={(label: unknown) =>
+                    typeof label === "string"
+                      ? formatWeek(label)
+                      : String(label)
+                  }
+                  formatter={(value: unknown, name: unknown) => {
+                    const v =
+                      typeof value === "number"
+                        ? fmtNum(value, 1)
+                        : String(value);
+                    const n = String(name);
+                    if (n === "polarizationIndex") return [`${v}`, "PI"];
+                    return [`${v}%`, n];
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }} />
+                <ReferenceLine
+                  yAxisId="pi"
+                  y={2.0}
+                  stroke="var(--good)"
+                  strokeDasharray="6 3"
+                  label={{
+                    value: "PI = 2,0",
+                    fill: "var(--good)",
+                    fontSize: 10,
+                    position: "right",
+                  }}
+                />
+                <Area
+                  isAnimationActive={false}
+                  yAxisId="pct"
+                  type="monotone"
+                  dataKey="easyPct"
+                  stackId="pct"
+                  stroke="var(--good)"
+                  fill="url(#easyGrad)"
+                  name="Leicht %"
+                />
+                <Area
+                  isAnimationActive={false}
+                  yAxisId="pct"
+                  type="monotone"
+                  dataKey="moderatePct"
+                  stackId="pct"
+                  stroke="var(--caution)"
+                  fill="url(#modGrad)"
+                  name="Moderat %"
+                />
+                <Area
+                  isAnimationActive={false}
+                  yAxisId="pct"
+                  type="monotone"
+                  dataKey="hardPct"
+                  stackId="pct"
+                  stroke="var(--concern)"
+                  fill="url(#hardGrad)"
+                  name="Hart %"
+                />
                 <Line
-                  type="linear"
-                  dataKey="trendline"
-                  data={efficiencyChartData.map((d, i) => ({
-                    ...d,
-                    trendline:
-                      i === 0
-                        ? efficiencyTrendLine.first.y
-                        : i === efficiencyChartData.length - 1
-                          ? efficiencyTrendLine.last.y
-                          : null,
-                  }))}
+                  yAxisId="pi"
+                  type="monotone"
+                  dataKey="polarizationIndex"
                   stroke="var(--foreground)"
                   strokeWidth={2}
                   strokeDasharray="6 3"
                   dot={false}
-                  connectNulls
-                  name="Trend"
+                  name="polarizationIndex"
                 />
-              )}
-            </ComposedChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">
-            Noch keine Effizienzdaten — zeichne Läufe oder Spaziergänge mit
-            Herzfrequenzmessung auf, um Trends zu sehen
-          </p>
-        )}
-      </div>
+              </ComposedChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              Keine Polarisationsdaten verfügbar
+            </p>
+          )}
+        </div>
 
-      {/* ═══════════ Section 5: Activity Calendar ═══════════ */}
-      <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Trainingskonsistenz"
-          info="GitHub-artige Heatmap der täglichen Trainingsaktivität. Farbintensität = gesamte Trainingsminuten an diesem Tag. Konsistenz ist der wichtigste Prädiktor für Fitnessfortschritte. Pausen von mehr als 7 Tagen führen zu messbarem Trainingsrückgang. Methode: Tägliche Aggregation der Aktivitätsdauer mit Sportart-Klassifikation. Daten: activityCalendar-Abfrage, gruppiert nach Datum."
-          className="mb-3"
-        />
-        {calendar.isLoading ? (
-          <ChartSkeleton h={140} />
-        ) : calendar.data && calendar.data.length > 0 ? (
-          <CalendarHeatmap data={calendar.data} />
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">
-            Keine Aktivitätsdaten verfügbar
-          </p>
-        )}
-      </div>
-
-      {/* ═══════════ Section 6: Weekly Volume by Sport ═══════════ */}
-      <div className="bg-card rounded-2xl border p-4">
-        <SectionHeader
-          title="Wöchentliches Trainingsvolumen nach Sportart"
-          info="Gestapeltes Balkendiagramm der gesamten Trainingsminuten pro Woche, aufgeschlüsselt nach Sportart (Laufen, Gehen, Kraft, Yoga, Tennis, Sonstiges). Methode: Summe der Dauer in Minuten pro Aktivität, gruppiert nach ISO-Woche und Sportart. Ein schrittweiser wöchentlicher Anstieg von 5–10 % wird empfohlen, um Überlastungsschäden zu vermeiden. Quelle: Prinzip der progressiven Belastungssteigerung."
-          className="mb-3"
-        />
-        {volume.isLoading ? (
-          <ChartSkeleton />
-        ) : volumeChartData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={volumeChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis
-                dataKey="week"
-                tickFormatter={formatWeek}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                interval="preserveStartEnd"
-              />
-              <YAxis
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                width={40}
-                label={{
-                  value: "min",
-                  angle: -90,
-                  position: "insideLeft",
-                  fill: "var(--muted-foreground)",
-                  fontSize: 10,
-                }}
-              />
-              <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                labelFormatter={(label: unknown) =>
-                  typeof label === "string" ? formatWeek(label) : String(label)
-                }
-                formatter={(value: unknown, name: unknown) => [
-                  `${typeof value === "number" ? fmtNum(value, 0) : String(value)} min`,
-                  SPORT_DISPLAY_LABELS[String(name)] ?? String(name),
-                ]}
-              />
-              <Legend
-                formatter={(value: unknown) =>
-                  SPORT_DISPLAY_LABELS[String(value)] ?? String(value)
-                }
-                wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }}
-              />
-              {Object.entries(SPORT_COLORS).map(([key, color]) => (
-                <Bar
-                  isAnimationActive={false}
-                  key={key}
-                  dataKey={key}
-                  stackId="sports"
-                  fill={color}
-                  name={key}
-                />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">
-            Keine Volumendaten verfügbar
-          </p>
-        )}
-      </div>
-
-      {/* ═══════════ Section 7: Key Insights ═══════════ */}
-      {insights.length > 0 && (
-        <div className="space-y-3">
+        {/* ═══════════ Section 3: Monthly Zone Trend ═══════════ */}
+        <div className="bg-card rounded-2xl border p-4">
           <SectionHeader
-            title="Wichtige Insights"
-            info="Automatisch generierte Insights aus deinen Trainingsmustern. Geprüft werden: Balance der Zonenverteilung, Konsistenz-Streaks, Effizienztrends, Polarisationsstatus und Volumenänderungen. Methode: Regelbasierte Analyse, die aktuelle Kennzahlen mit sportwissenschaftlichen Schwellenwerten vergleicht (z. B. PI > 2,0, Steigung des Effizienztrends, Anteil aktiver Tage)."
+            title="Monatliche Verschiebung der Zonenverteilung"
+            info="Verfolgt die monatliche Entwicklung der Zonenverteilung als gestapeltes Flächendiagramm mit dem prozentualen Zeitanteil je Zone. Eine gesunde Entwicklung zeigt einen steigenden Zone-2-Anteil über die Zeit, ergänzt durch periodische hochintensive Blöcke. Methode: Monatliche Aggregation der Zonenminuten, umgerechnet in Prozent. Quelle: Analyse der langfristigen Trainingsstruktur."
+            className="mb-3"
           />
+          {zoneTrends.isLoading ? (
+            <ChartSkeleton />
+          ) : zoneTrendChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={zoneTrendChartData}>
+                <defs>
+                  {(["z1", "z2", "z3", "z4", "z5"] as const).map((z) => (
+                    <linearGradient
+                      key={z}
+                      id={`zt-${z}`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="5%"
+                        stopColor={ZONE_COLORS[z]}
+                        stopOpacity={0.7}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor={ZONE_COLORS[z]}
+                        stopOpacity={0.2}
+                      />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="month"
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  width={48}
+                  domain={[0, 100]}
+                  ticks={[0, 25, 50, 75, 100]}
+                  allowDataOverflow
+                  tickFormatter={(v: number) => `${v}%`}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  formatter={(value: unknown, name: unknown) => [
+                    `${typeof value === "number" ? fmtNum(value, 1) : String(value)}%`,
+                    typeof name === "string"
+                      ? (ZONE_LABELS[name.replace("Pct", "")] ?? name)
+                      : String(name),
+                  ]}
+                />
+                <Legend
+                  formatter={(value: unknown) => {
+                    const v = String(value);
+                    return ZONE_LABELS[v.replace("Pct", "")] ?? v;
+                  }}
+                  wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }}
+                />
+                {(["z1Pct", "z2Pct", "z3Pct", "z4Pct", "z5Pct"] as const).map(
+                  (key) => {
+                    const z = key.replace("Pct", "");
+                    return (
+                      <Area
+                        isAnimationActive={false}
+                        key={key}
+                        type="monotone"
+                        dataKey={key}
+                        stackId="zones"
+                        stroke={ZONE_COLORS[z]}
+                        fill={`url(#zt-${z})`}
+                        name={key}
+                      />
+                    );
+                  },
+                )}
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              Keine monatlichen Zonentrend-Daten verfügbar
+            </p>
+          )}
+        </div>
+
+        {/* ═══════════ Section 4: Efficiency Trend ═══════════ */}
+        <div className="bg-card rounded-2xl border p-4">
+          <SectionHeader
+            title="Pace/HF-Effizienz (höher = fitter)"
+            info="Der kardiale Effizienzindex misst die Verbesserung der aeroben Fitness über die Zeit. Formel: Effizienz = (Geschwindigkeit in m/s ÷ ØHF) × 1000. Höhere Werte = mehr zurückgelegte Strecke pro Herzschlag. Die Trendlinie nutzt lineare Regression (y = mx + b), um die prozentuale Verbesserung darzustellen. Quelle: Laufökonomie als Geschwindigkeit pro HF-Einheit."
+            className="mb-1"
+          />
+          {efficiencyTrendLine && (
+            <p className="text-muted-foreground mb-3 text-[11px]">
+              {fmtDelta(efficiencyTrendLine.pctImprovement, 1)} %{" "}
+              {efficiencyTrendLine.pctImprovement >= 0
+                ? "Verbesserung"
+                : "Rückgang"}{" "}
+              in diesem Zeitraum
+            </p>
+          )}
+          {efficiency.isLoading ? (
+            <ChartSkeleton />
+          ) : efficiencyChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <ComposedChart data={efficiencyChartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={formatWeek}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  interval="preserveStartEnd"
+                  name="Datum"
+                />
+                <YAxis
+                  dataKey="efficiencyIndex"
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  width={48}
+                  name="Effizienz"
+                  label={{
+                    value: "Effizienzindex (m·bpm⁻¹ × 1000)",
+                    angle: -90,
+                    position: "insideLeft",
+                    fill: "var(--muted-foreground)",
+                    fontSize: 10,
+                    offset: 0,
+                    style: { textAnchor: "middle" },
+                  }}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  formatter={(value: unknown, name: unknown) => [
+                    typeof value === "number"
+                      ? fmtNum(value, 3)
+                      : String(value),
+                    String(name),
+                  ]}
+                  labelFormatter={(label: unknown) =>
+                    typeof label === "string"
+                      ? formatWeek(label)
+                      : String(label)
+                  }
+                />
+                <Line
+                  type="monotone"
+                  dataKey="efficiencyIndex"
+                  stroke="var(--info)"
+                  strokeWidth={2}
+                  dot={({ cx, cy, payload }) => {
+                    if (cx == null || cy == null) return <></>;
+                    const hr = (payload as { avgHr?: number }).avgHr ?? 120;
+                    const t = Math.min(1, Math.max(0, (hr - 100) / 80));
+                    const r = Math.round(59 + t * 180);
+                    const g = Math.round(130 - t * 80);
+                    const b = Math.round(246 - t * 180);
+                    return (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={4}
+                        fill={`rgb(${r},${g},${b})`}
+                      />
+                    );
+                  }}
+                  name="Effizienz"
+                />
+                {efficiencyTrendLine && (
+                  <Line
+                    type="linear"
+                    dataKey="trendline"
+                    data={efficiencyChartData.map((d, i) => ({
+                      ...d,
+                      trendline:
+                        i === 0
+                          ? efficiencyTrendLine.first.y
+                          : i === efficiencyChartData.length - 1
+                            ? efficiencyTrendLine.last.y
+                            : null,
+                    }))}
+                    stroke="var(--foreground)"
+                    strokeWidth={2}
+                    strokeDasharray="6 3"
+                    dot={false}
+                    connectNulls
+                    name="Trend"
+                  />
+                )}
+              </ComposedChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              Noch keine Effizienzdaten — zeichne Läufe oder Spaziergänge mit
+              Herzfrequenzmessung auf, um Trends zu sehen
+            </p>
+          )}
+        </div>
+
+        {/* ═══════════ Section 5: Activity Calendar ═══════════ */}
+        <div className="bg-card rounded-2xl border p-4">
+          <SectionHeader
+            title="Trainingskonsistenz"
+            info="GitHub-artige Heatmap der täglichen Trainingsaktivität. Farbintensität = gesamte Trainingsminuten an diesem Tag. Konsistenz ist der wichtigste Prädiktor für Fitnessfortschritte. Pausen von mehr als 7 Tagen führen zu messbarem Trainingsrückgang. Methode: Tägliche Aggregation der Aktivitätsdauer mit Sportart-Klassifikation. Daten: activityCalendar-Abfrage, gruppiert nach Datum."
+            className="mb-3"
+          />
+          {calendar.isLoading ? (
+            <ChartSkeleton h={140} />
+          ) : calendar.data && calendar.data.length > 0 ? (
+            <CalendarHeatmap data={calendar.data} />
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              Keine Aktivitätsdaten verfügbar
+            </p>
+          )}
+        </div>
+
+        {/* ═══════════ Section 6: Weekly Volume by Sport ═══════════ */}
+        <div className="bg-card rounded-2xl border p-4">
+          <SectionHeader
+            title="Wöchentliches Trainingsvolumen nach Sportart"
+            info="Gestapeltes Balkendiagramm der gesamten Trainingsminuten pro Woche, aufgeschlüsselt nach Sportart (Laufen, Gehen, Kraft, Yoga, Tennis, Sonstiges). Methode: Summe der Dauer in Minuten pro Aktivität, gruppiert nach ISO-Woche und Sportart. Ein schrittweiser wöchentlicher Anstieg von 5–10 % wird empfohlen, um Überlastungsschäden zu vermeiden. Quelle: Prinzip der progressiven Belastungssteigerung."
+            className="mb-3"
+          />
+          {volume.isLoading ? (
+            <ChartSkeleton />
+          ) : volumeChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={volumeChartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="week"
+                  tickFormatter={formatWeek}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  width={40}
+                  label={{
+                    value: "min",
+                    angle: -90,
+                    position: "insideLeft",
+                    fill: "var(--muted-foreground)",
+                    fontSize: 10,
+                  }}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  labelFormatter={(label: unknown) =>
+                    typeof label === "string"
+                      ? formatWeek(label)
+                      : String(label)
+                  }
+                  formatter={(value: unknown, name: unknown) => [
+                    `${typeof value === "number" ? fmtNum(value, 0) : String(value)} min`,
+                    SPORT_DISPLAY_LABELS[String(name)] ?? String(name),
+                  ]}
+                />
+                <Legend
+                  formatter={(value: unknown) =>
+                    SPORT_DISPLAY_LABELS[String(value)] ?? String(value)
+                  }
+                  wrapperStyle={{ fontSize: 11, flexWrap: "wrap" }}
+                />
+                {Object.entries(SPORT_COLORS).map(([key, color]) => (
+                  <Bar
+                    isAnimationActive={false}
+                    key={key}
+                    dataKey={key}
+                    stackId="sports"
+                    fill={color}
+                    name={key}
+                  />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              Keine Volumendaten verfügbar
+            </p>
+          )}
+        </div>
+
+        {/* ═══════════ Section 7: Key Insights ═══════════ */}
+        {insights.length > 0 && (
+          <div className="space-y-3">
+            <SectionHeader
+              title="Wichtige Insights"
+              info="Automatisch generierte Insights aus deinen Trainingsmustern. Geprüft werden: Balance der Zonenverteilung, Konsistenz-Streaks, Effizienztrends, Polarisationsstatus und Volumenänderungen. Methode: Regelbasierte Analyse, die aktuelle Kennzahlen mit sportwissenschaftlichen Schwellenwerten vergleicht (z. B. PI > 2,0, Steigung des Effizienztrends, Anteil aktiver Tage)."
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {insights.map((item, i) => (
+                <div
+                  key={i}
+                  className={cn("rounded-xl border p-4", item.color)}
+                >
+                  <span className="mr-2 text-lg">
+                    <Glyph emoji={item.icon} />
+                  </span>
+                  <span className="text-foreground text-sm leading-relaxed">
+                    {item.text}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Skeleton insights while loading */}
+        {allLoading && (
           <div className="grid gap-3 sm:grid-cols-2">
-            {insights.map((item, i) => (
-              <div key={i} className={cn("rounded-xl border p-4", item.color)}>
-                <span className="mr-2 text-lg">{item.icon}</span>
-                <span className="text-foreground text-sm leading-relaxed">
-                  {item.text}
-                </span>
-              </div>
+            {[1, 2, 3, 4].map((i) => (
+              <CardSkeleton key={i} />
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Skeleton insights while loading */}
-      {allLoading && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <CardSkeleton key={i} />
-          ))}
-        </div>
-      )}
-
+        )}
       </div>
-
-      <BottomNav />
     </PageShell>
   );
 }
@@ -1263,10 +1298,10 @@ function CalendarHeatmap({ data }: { data: CalendarDay[] }) {
       <div className="text-muted-foreground mt-2 flex items-center justify-end gap-1 text-[9px]">
         <span>Weniger</span>
         <div className="bg-muted h-[10px] w-[10px] rounded-[2px]" />
-        <div className="h-[10px] w-[10px] rounded-[2px] bg-green-900" />
-        <div className="h-[10px] w-[10px] rounded-[2px] bg-green-700" />
-        <div className="h-[10px] w-[10px] rounded-[2px] bg-green-600" />
-        <div className="h-[10px] w-[10px] rounded-[2px] bg-green-400" />
+        <div className="bg-good/15 h-[10px] w-[10px] rounded-[2px]" />
+        <div className="bg-good h-[10px] w-[10px] rounded-[2px]" />
+        <div className="bg-good h-[10px] w-[10px] rounded-[2px]" />
+        <div className="bg-good h-[10px] w-[10px] rounded-[2px]" />
         <span>Mehr</span>
       </div>
 
