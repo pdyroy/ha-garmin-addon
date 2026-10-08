@@ -34,25 +34,31 @@ your local network.
 
 ## Features
 
-- 🏋️ **Training Load Analysis** — CTL / ATL / TSB (Banister fitness-fatigue
-  model), ACWR injury-risk tracking (Hulin 2016)
-- 📊 **Zone Analytics** — HR zone distribution, Seiler polarization index,
-  efficiency trends, calendar heatmap
-- 🧠 **AI Specialist Agents** — Sport scientist, psychologist, nutritionist,
-  recovery coach (via HA Conversation, local Ollama, or rules-based)
-- 🏃 **Race Predictions** — Riegel formula for 5K / 10K / half-marathon /
-  marathon
-- 💤 **Sleep Coaching** — Sleep debt tracking, bedtime recommendations, quality
-  trends, stage analysis
-- 📈 **6+ Year Trends** — Long-term multi-metric overlay charts with rolling
-  averages and notable-change detection
-- 🩺 **Readiness Score** — Evidence-based daily score (0-100) using HRV, sleep,
-  training load, and stress (Buchheit 2014)
-- 🚨 **Stress Board** — Scores calendar meetings against your heart rate
-  (90-min local baseline, ridge regression over attendees) to rank which
-  people spike — or calm — your HR; links Google Calendar and merges
-  HA-logged out-of-calendar interactions
-- 🔒 **Fully Private** — All data stays local; AI runs on your hardware
+![Pacer — the Heute dashboard](docs/screenshots/home-desktop.png)
+
+- **Today, answered first** — readiness score with its four drivers, how
+  sure it is and how fresh the data is, next to today's recommendation
+  (accept / skip / defer) and target strain
+- **Training load** — CTL / ATL / TSB (Banister), ACWR with absolute chronic
+  load, ramp rate, what-if projections for today's session
+- **Zones & fitness** — HR zone distribution, Seiler polarisation, VO2max
+  trend, race predictions, Daniels training paces
+- **Body** — HRV against your own baseline, sleep debt and stages, vitals,
+  intraday Body Battery, a meeting-vs-heart-rate Stress Board
+- **Strength** — sets logged in the add-on, coverage by movement pattern
+- **AI coach** — four specialists over one OpenAI-compatible backend
+  (OpenRouter, Requesty, …) with a quality gate that flags figures not in
+  your data; rules-based coaching works without any LLM
+- **Home Assistant native** — sensors, events and blueprints; runs in the
+  ingress panel in light or dark mode, on desktop and phone
+- **Private by default** — data stays in the add-on's own PostgreSQL; only
+  the coach prompt leaves the network, and only if you configure a backend
+
+| | |
+|---|---|
+| ![Training](docs/screenshots/training-desktop.png) | ![HRV](docs/screenshots/hrv-desktop.png) |
+| ![Sleep](docs/screenshots/sleep-desktop.png) | ![Coach](docs/screenshots/coach-desktop.png) |
+| ![Light mode](docs/screenshots/home-light-desktop.png) | ![Phone](docs/screenshots/home-mobile.png) |
 
 ## Architecture
 
@@ -70,7 +76,7 @@ Next.js (:3001) → ingress proxy (:3000) → monitoring loop.
 | **strava-sync.py** | every N min | optional — pull Strava, if configured |
 | **metrics-compute.py** | every N min | CTL/ATL/TSB, ACWR, VO2max, recommendations |
 | **ha-notify.py** | every N min | push HA sensors via the Supervisor API |
-| **memory rebuild** | nightly | Ollama embeddings for coach memory (only with Ollama) |
+| **memory rebuild** | nightly | coach-memory embeddings via Ollama (only when `ollama_url` is set) |
 | **stress rescore** | every 6 h | re-score recent meetings once HR arrives |
 | **Next.js** | 3001 | web UI, served behind the ingress proxy |
 | **ingress proxy** | 3000 | HA ingress entry → 3001, issues a per-boot auth token |
@@ -125,15 +131,22 @@ To update, re-copy the folder and rebuild from the same screen.
 
 ## Configuration
 
-| Option | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `garmin_email` | email | — | No | Your Garmin Connect email (or use web-based login in Settings) |
-| `garmin_password` | password | — | No | Your Garmin Connect password (or use web-based login in Settings) |
-| `ai_backend` | list | `none` | No | AI coaching backend (`ha_conversation`, `ollama`, `openrouter`, or `none`) |
-| `openrouter_api_key` | password | — | No | API key for the `openrouter` backend |
-| `openrouter_model` | string | — | No | Model slug for the `openrouter` backend |
-| `ollama_url` | url | — | No | Ollama server URL (only when `ai_backend` is `ollama`) |
-| `sync_interval_minutes` | integer | `60` | No | How often to pull new data from Garmin (5 – 1440 minutes) |
+| Option | Default | Description |
+|---|---|---|
+| `garmin_email` / `garmin_password` | — | Optional; the web login under Settings does the same |
+| `ai_backend` | `none` | `openrouter`, `requesty` (any OpenAI-compatible URL) or `none` |
+| `ai_api_key` | — | API key for the chosen endpoint |
+| `ai_model` | `deepseek/deepseek-v4-flash-0731` | Model slug |
+| `ai_base_url` | — | OpenAI-compatible base URL; empty means OpenRouter |
+| `ai_providers` | `inceptron` | OpenRouter only: provider allowlist (EU-only routing by default) |
+| `ai_reasoning` | `off` | OpenRouter only: `off`, `low`, `high`, `max` or `default` |
+| `ollama_url` / `ollama_embed_model` | — / `nomic-embed-text` | Embeddings for coach memory over multi-year history |
+| `sync_interval_minutes` | `60` | Garmin pull interval (5–1440) |
+| `activity_detail_days` | `90` | Days of per-second activity samples to keep; `0` disables |
+| `user_timezone` | `UTC` | IANA zone that defines "today" for every page and sensor |
+| `ha_events_enabled`, `low_readiness_threshold`, `missed_session_grace_min` | | Home Assistant events |
+| `meeting_lookback_days`, `meeting_rescore_interval_minutes` | `30`, `360` | Stress Board |
+| `strava_client_id` / `_secret` / `_refresh_token` | — | Optional Strava sync |
 
 ## Garmin Authentication
 
@@ -152,12 +165,17 @@ Pacer authenticates with Garmin Connect using a **web-based auth flow**:
 
 ## AI Backend Options
 
+One client talks to any OpenAI-compatible `/chat/completions` endpoint.
+
 | Backend | Description |
 |---|---|
-| `openrouter` | Calls OpenRouter's chat-completions API directly; supports ZDR (zero-data-retention) and EU-only provider pinning for privacy. |
-| `ha_conversation` | Routes prompts through the Home Assistant Conversation API to whatever agent you have configured (e.g., OpenAI, Claude, local LLM). Zero extra setup if you already use one. |
-| `ollama` | Direct HTTP connection to a local [Ollama](https://ollama.com/) instance — fully private, runs on your hardware. Set `ollama_url` to the instance address. Also powers coach memory (RAG) via embeddings. |
-| `none` **(default)** | Rules-based coaching only — no LLM required. Still provides all data-driven insights, readiness scores, and training-load analytics. |
+| `openrouter` | OpenRouter with zero-data-retention routing, an optional provider allowlist (`ai_providers`) and reasoning control (`ai_reasoning`). |
+| `requesty` | Any other OpenAI-compatible router or server: set `ai_base_url`, `ai_api_key`, `ai_model`. |
+| `none` **(default)** | Rules-based coaching only. Readiness, recommendations, insights and every chart work without an LLM; the coach page then shows your current data instead of an answer. |
+
+The coach prompt contains health data. Nothing is sent anywhere unless a
+backend is configured, and on failure Pacer never falls back to a different
+endpoint.
 
 ## HA Sensors
 

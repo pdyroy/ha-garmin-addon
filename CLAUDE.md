@@ -44,27 +44,46 @@ cannot be `COPY`ed, so the application lives one level down.
 - `rootfs/` is overlaid onto the container filesystem at runtime.
 - s6-overlay manages the service lifecycle. `s6-rc.d/pacer/run` is the
   entry point: it boots PostgreSQL, pushes the schema, starts Next.js behind
-  an ingress proxy, and supervises five background loops.
+  an ingress proxy, and supervises the background workers declared in its
+  `WORKERS` table (one place to add, restart or drop a loop).
 - `SUPERVISOR_TOKEN` is injected by HA because `homeassistant_api: true`.
 
 ### AI backends
-Selected via the `ai_backend` option and resolved in
-`app/packages/api/src/router/chat.ts`:
+One OpenAI-compatible client, `app/packages/api/src/lib/backends.ts`,
+selected by the `ai_backend` option:
 
-| Backend | Path |
+| Backend | Behaviour |
 |---|---|
-| `openrouter` | `app/packages/api/src/lib/openrouter.ts` — direct chat-completions call |
-| `ha_conversation` | `app/packages/api/src/lib/ha-conversation.ts` — via the HA Conversation API |
-| `ollama` | `app/packages/api/src/lib/ollama.ts` — local model, also used for embeddings |
-| `none` | rules-based output only, no LLM |
+| `openrouter` | default base URL; ZDR routing, `ai_providers` allowlist, `ai_reasoning` |
+| `requesty` | any OpenAI-compatible `ai_base_url` |
+| `none` | rules-based output only; the coach shows the data context instead |
 
-`ha_conversation` auto-discovers an agent by integration domain. It does not
-recognise every conversation integration, and when discovery fails HA falls
-back to the built-in Assist intent matcher, which cannot answer a long
-coaching prompt. `openrouter` avoids that path entirely.
+The chat router (`router/chat.ts`) never falls back to a second endpoint —
+the prompt carries health data. Ollama is used only for coach-memory
+embeddings (`lib/ollama.ts`), with a single embed model.
 
-`app/packages/api/src/lib/ai-framing.ts` carries a second, older backend
-chain that does not know about OpenRouter — it needs consolidating.
+### Dates and time zones
+"Today" is the athlete's calendar day, never the server's UTC day. Use
+`localIsoDay()` / `dayInTimezone()` / `resolveTimezone()` from
+`app/packages/api/src/lib/timezone.ts`; `resolveTimezone` prefers the
+profile zone and falls back to `USER_TIMEZONE` (the add-on option the
+Python workers use). Do not reintroduce `toISOString().split("T")[0]` for
+calendar days.
+
+### UI design system (v2)
+- Tokens live in `app/tooling/tailwind/theme.css`, each declared once with
+  `light-dark()`. Status colours are semantic: `good`, `caution`,
+  `elevated`, `concern`, `info` (`text-good`, `bg-concern/12`, …). Never use
+  raw Tailwind palette colours or hex values in pages.
+- Surfaces use the `panel` utility; page headings use `page-title`
+  (both in `apps/nextjs/src/app/styles.css`). Section headings are
+  sentence case, `text-sm font-medium` — no uppercase eyebrows.
+- Icons come from `lucide-react`. Data maps that still carry emoji render
+  through `components/glyph.tsx`; sport icons through `lib/sport-labels.ts`.
+- Navigation is defined once in `_components/app-nav.tsx` and rendered once
+  by the root layout (sidebar, mobile bar, section tabs). Pages render only
+  their `PageShell`.
+- User-facing copy is German, including engine/API-generated text.
 
 ### Garmin sync
 - `rootfs/app/scripts/garmin-sync.py` uses the `garminconnect` package, pinned

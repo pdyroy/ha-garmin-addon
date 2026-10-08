@@ -25,10 +25,9 @@ Home Assistant OS
 │   │   ├── Next.js standalone  (:3001, tRPC + Drizzle ORM)
 │   │   ├── ingress-proxy       (:3000 → :3001, HA path rewriting)
 │   │   └── process monitor     (restarts dead services every 60s)
-│   └── AI backend              (ha_conversation | ollama | none)
-├── Ollama Addon (optional — local LLM inference)
-└── Home Assistant Core
-    └── Conversation Agent (optional — used by ha_conversation backend)
+│   └── AI backend              (openrouter | requesty | none)
+├── Ollama (optional — embeddings for coach memory only)
+└── Home Assistant Core         (sensors, events, blueprints)
 ```
 
 ## Setup Guide
@@ -55,9 +54,9 @@ In the addon **Configuration** tab, set `ai_backend` to one of:
 
 | Backend | Description |
 |---|---|
-| `ha_conversation` | Uses your existing HA Conversation agent (OpenAI, Claude, local LLM, etc.). Requires a conversation agent to be configured in HA under Settings → Voice Assistants. |
-| `ollama` | Direct connection to a local [Ollama](https://ollama.com/) instance. Set `ollama_url` to the server address (e.g., `http://homeassistant.local:11434`). Fully private. |
-| `none` **(default)** | Rules-based coaching only. No LLM required — still provides all data-driven insights. |
+| `openrouter` | OpenRouter, with zero-data-retention routing, an optional provider allowlist (`ai_providers`) and reasoning control (`ai_reasoning`). Set `ai_api_key` and `ai_model`. |
+| `requesty` | Any OpenAI-compatible endpoint: set `ai_base_url`, `ai_api_key` and `ai_model`. |
+| `none` **(default)** | Rules-based coaching only. No LLM required — readiness, recommendations, insights and charts all still work. |
 
 ### 4. Data Sync
 
@@ -69,11 +68,17 @@ fetches up to 6 years of historical data.
 
 | Option | Type | Default | Required | Description |
 |---|---|---|---|---|
-| `garmin_email` | email | — | **Yes** | Garmin Connect login email |
-| `garmin_password` | password | — | **Yes** | Garmin Connect password |
-| `ai_backend` | list | `none` | No | AI coaching backend: `ha_conversation`, `ollama`, or `none` |
-| `ollama_url` | url | — | No | Ollama server URL. Required for the `ollama` chat backend, **and** for coach memory/RAG embeddings even when `ai_backend` is `ha_conversation` or `none` (the nightly memory rebuild only runs when this is set) |
-| `ollama_embed_model` | string | `nomic-embed-text` | No | Embedding model for coach memory/RAG over multi-year history. Pull it on your Ollama host; falls back to the chat model if unavailable |
+| `garmin_email` | email | — | No | Garmin Connect login email (or use the web login in Settings) |
+| `garmin_password` | password | — | No | Garmin Connect password (or use the web login in Settings) |
+| `ai_backend` | list | `none` | No | `openrouter`, `requesty` or `none` |
+| `ai_api_key` | password | — | No | API key for the chosen endpoint |
+| `ai_model` | string | `deepseek/deepseek-v4-flash-0731` | No | Model slug |
+| `ai_base_url` | string | — | No | OpenAI-compatible base URL; empty means OpenRouter |
+| `ai_providers` | string | `inceptron` | No | OpenRouter provider allowlist |
+| `ai_reasoning` | list | `off` | No | OpenRouter reasoning effort |
+| `ollama_url` | url | — | No | Ollama server for coach memory/RAG embeddings (the nightly memory rebuild only runs when this is set) |
+| `ollama_embed_model` | string | `nomic-embed-text` | No | Embedding model for coach memory; memory stays off if it is unavailable |
+| `user_timezone` | string | `UTC` | No | IANA zone that defines "today" — for the web UI, the sync and the HA sensors alike |
 | `sync_interval_minutes` | integer | `60` | No | Garmin data sync frequency in minutes (5 – 1440) |
 | `meeting_lookback_days` | integer | `30` | No | How far back the Stress Board pulls linked-calendar events (1 – 365). Raise it (e.g. `90`) to backfill more history for better per-person stats — Garmin HR is fetched per event-date and cached, so a wider window just lengthens the first run |
 
@@ -230,17 +235,15 @@ boards below an RPi 4 (or heavily loaded 2 GiB systems) will struggle.
 | **Steady state** | **~150–300 MB** | **< 2 % idle** |
 
 Storage: allow **~5 GB** for the PostgreSQL data volume as multi-year
-history accumulates. Running the `ollama` AI backend locally is a
-separate, much larger requirement (model dependent — typically 8 GB+)
-and is not recommended on an RPi 4; use `ha_conversation` or `none`
-there instead.
+history accumulates. The AI backend runs remotely, so it adds nothing to
+the add-on's footprint.
 
 ## Privacy
 
 All data **processing** happens locally on your Home Assistant instance.
 The only external exchanges are the ones you configure: fetching your own
 data from Garmin Connect (and optionally Google Calendar), and — only if
-you pick a cloud Conversation agent — AI coaching prompts. Nothing else
+you configure an AI backend — the coach prompt. Nothing else
 leaves your network.
 
 - **Garmin Connect**: The addon authenticates directly against Garmin
@@ -252,10 +255,10 @@ leaves your network.
   your Home Assistant instance, but Garmin may change or restrict this
   access at any time, which can temporarily break syncing until the addon
   is updated.
-- **AI Coaching** (`ha_conversation`): Prompts are sent to whatever
-  Conversation agent you have configured in HA — this may be a cloud service
-  (e.g., OpenAI) depending on your setup.
-- **AI Coaching** (`ollama`): All inference runs locally on your hardware.
+- **AI Coaching** (`openrouter` / `requesty`): the coach prompt, which
+  contains health data, goes to the endpoint you configured — and only that
+  one; Pacer never falls back to another. With `openrouter` it is routed to
+  zero-data-retention providers only.
 - **AI Coaching** (`none`): No external calls of any kind.
 - **Stress Board / Google Calendar**: the OAuth token is read-only
   (`calendar.readonly`), stored at `/data/gcal-token.json` (0600), and
