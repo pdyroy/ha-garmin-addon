@@ -8,3 +8,9 @@
 rootfs/app/tests
 **/node_modules
 *.log
+**/.next
+**/.turbo
+**/.cache
+**/.stale-nobody-*
+app/.pnpm-store
+app/.env

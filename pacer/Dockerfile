@@ -1,13 +1,16 @@
 ARG BUILD_FROM
 ARG BUILD_ARCH
+ARG BUILD_VERSION
 
 # ──────────────────────────────────────────────
 # Stage 1: Build the Next.js application
 # ──────────────────────────────────────────────
-FROM node:26-alpine AS builder
+# Same major as the runtime stage (Alpine's nodejs=~22) and the engines field,
+# so the standalone bundle is built by the Node it will run on.
+FROM node:22-alpine AS builder
+ARG BUILD_VERSION
 
 RUN apk add --no-cache git
-# Node 26+ alpine images no longer ship corepack — install explicitly.
 RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@10.19.0 --activate
 
 WORKDIR /build
@@ -21,14 +24,14 @@ RUN echo 'DATABASE_URL="postgresql://build:build@localhost:5432/build"' > .env &
     echo 'POSTGRES_URL="postgresql://build:build@localhost:5432/build"' >> .env && \
     echo 'AUTH_SECRET="build-placeholder"' >> .env && \
     echo 'AUTH_DISCORD_ID="build-placeholder"' >> .env && \
-    echo 'AUTH_DISCORD_SECRET="build-placeholder"' >> .env && \
-    echo 'OLLAMA_URL=""' >> .env && \
-    echo 'OLLAMA_MODEL=""' >> .env
+    echo 'AUTH_DISCORD_SECRET="build-placeholder"' >> .env
 
 RUN pnpm install --frozen-lockfile
 
 # Enable standalone output for minimal container
 ENV NEXT_TELEMETRY_DISABLED=1
+# The Supervisor passes the add-on version from config.json; the UI shows it.
+ENV NEXT_PUBLIC_APP_VERSION=${BUILD_VERSION}
 RUN pnpm --filter @acme/nextjs build
 
 # ──────────────────────────────────────────────
@@ -89,9 +92,10 @@ RUN mkdir -p /data /data/garmin-tokens /app/logs
 
 # Labels for HA addon
 ARG BUILD_ARCH
+ARG BUILD_VERSION
 LABEL \
     io.hass.name="Pacer" \
     io.hass.description="AI-powered sport scientist for Garmin athletes" \
     io.hass.arch="${BUILD_ARCH}" \
     io.hass.type="addon" \
-    io.hass.version="0.21.0"
+    io.hass.version="${BUILD_VERSION}"

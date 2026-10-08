@@ -38,7 +38,7 @@
     },
     "ollama_embed_model": {
       "name": "Ollama Embedding Model",
-      "description": "Model used to embed history for coach memory/RAG (default 'nomic-embed-text'). Pull it on your Ollama host. Falls back to the chat model if unavailable."
+      "description": "Model used to embed history for coach memory/RAG (default 'nomic-embed-text'). Pull it on your Ollama host; coach memory stays off if it is unavailable."
     },
     "sync_interval_minutes": {
       "name": "Sync Interval",

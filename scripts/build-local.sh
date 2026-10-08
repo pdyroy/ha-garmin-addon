@@ -10,8 +10,7 @@
 set -euo pipefail
 
 ADDON_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_SOURCE="${HOME}/git/ha-garmin-fitness-coach-app"
-IMAGE_NAME="ha-garmin-fitness-coach-addon-local"
+IMAGE_NAME="pacer-addon-local"
 ARCH="amd64"
 
 RED='\033[0;31m'
@@ -30,36 +29,27 @@ if [ "${1:-}" = "--clean" ]; then
     exit 0
 fi
 
-# ─── Step 1: Copy app source into addon build context ─────────────────────────
-if [ ! -d "${APP_SOURCE}" ]; then
-    err "App source not found at ${APP_SOURCE}"
-    exit 1
-fi
+# ─── Build the Docker image ──────────────────────────────────────────────────
+# The add-on folder is the build context and carries the app source under
+# pacer/app/, exactly as Home Assistant builds it.
+read -r BUILD_FROM VERSION < <(python3 -c "
+import json
+b = json.load(open('${ADDON_DIR}/pacer/build.json'))
+c = json.load(open('${ADDON_DIR}/pacer/config.json'))
+print(b['build_from']['${ARCH}'], c['version'])")
 
-log "Copying app source from ${APP_SOURCE}..."
-rm -rf "${ADDON_DIR}/pacer/ha-garmin-fitness-coach-app"
-rsync -a --exclude=node_modules --exclude=.next --exclude=.git \
-    "${APP_SOURCE}/" "${ADDON_DIR}/pacer/ha-garmin-fitness-coach-app/"
-ok "App source copied."
-
-# ─── Step 2: Build the Docker image ──────────────────────────────────────────
-BUILD_FROM=$(python3 -c "import json; print(json.load(open('${ADDON_DIR}/pacer/build.json'))['build_from']['${ARCH}'])")
-
-log "Building addon image (${ARCH})..."
+log "Building addon image v${VERSION} (${ARCH})..."
 log "  BUILD_FROM: ${BUILD_FROM}"
 
 docker build \
     --build-arg "BUILD_FROM=${BUILD_FROM}" \
     --build-arg "BUILD_ARCH=${ARCH}" \
+    --build-arg "BUILD_VERSION=${VERSION}" \
     -t "${IMAGE_NAME}" \
     -f "${ADDON_DIR}/pacer/Dockerfile" \
     "${ADDON_DIR}/pacer"
 
 ok "Image built: ${IMAGE_NAME}"
-
-# ─── Cleanup build context ───────────────────────────────────────────────────
-rm -rf "${ADDON_DIR}/pacer/ha-garmin-fitness-coach-app"
-ok "Cleaned up build context."
 
 # ─── Step 3: Optionally run it ────────────────────────────────────────────────
 if [ "${1:-}" = "--run" ]; then
@@ -74,7 +64,6 @@ if [ "${1:-}" = "--run" ]; then
         -e "AI_BACKEND=none" \
         -e "GARMIN_EMAIL=" \
         -e "GARMIN_PASSWORD=" \
-        -e "DATABASE_URL=file:/data/pacer.db" \
         -e "NODE_ENV=production" \
         -e "AUTH_SECRET=local-test-secret" \
         -e "AUTH_DISCORD_ID=unused" \
