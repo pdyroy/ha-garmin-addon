@@ -979,29 +979,6 @@ export const CreateOutcomeAttributionSchema = createInsertSchema(
   .extend({ decisionKind: z.enum(OUTCOME_DECISION_KINDS) });
 
 // ---------------------------------------------------------------------------
-// Legacy Post table (keep for reference, can remove later)
-// ---------------------------------------------------------------------------
-export const Post = pgTable("post", (t) => ({
-  id: t.uuid().notNull().primaryKey().defaultRandom(),
-  title: t.varchar({ length: 256 }).notNull(),
-  content: t.text().notNull(),
-  createdAt: t.timestamp().defaultNow().notNull(),
-  updatedAt: t
-    .timestamp({ mode: "date", withTimezone: true })
-    .defaultNow()
-    .$onUpdateFn(() => new Date()),
-}));
-
-export const CreatePostSchema = createInsertSchema(Post, {
-  title: z.string().max(256),
-  content: z.string().max(256),
-}).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-// ---------------------------------------------------------------------------
 // Raw Garmin responses
 //
 // Garmin serves far more than the sync reads. Rather than a column per field,
