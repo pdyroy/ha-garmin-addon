@@ -328,23 +328,23 @@ export function buildWhatIfOptions(
     window.length > 0 ? window.reduce((s, v) => s + v, 0) / window.length : 0;
 
   const options: WhatIfOption[] = [
-    { id: "rest", label: "Rest today", todayLoad: 0 },
+    { id: "rest", label: "Heute Ruhetag", todayLoad: 0 },
     {
       id: "easy",
-      label: "Easy session",
+      label: "Lockere Einheit",
       todayLoad: Math.round(baseline * 0.6 * 100) / 100,
     },
   ];
   if (plannedTodayLoad && plannedTodayLoad > 0) {
     options.push({
       id: "planned",
-      label: "Planned session",
+      label: "Geplante Einheit",
       todayLoad: Math.round(plannedTodayLoad * 100) / 100,
     });
   }
   options.push({
     id: "hard",
-    label: "Hard session",
+    label: "Harte Einheit",
     todayLoad: Math.round(Math.max(baseline * 1.4, baseline + 10) * 100) / 100,
   });
   return options;

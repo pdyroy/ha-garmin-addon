@@ -85,12 +85,18 @@ function parseHHMM(time: string | null): number | null {
 
 /** Forward wraparound duration from start to end, both in 0..1439. */
 function wrapDurationMinutes(startClock: number, endClock: number): number {
-  return ((endClock - startClock) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return (
+    (((endClock - startClock) % MINUTES_PER_DAY) + MINUTES_PER_DAY) %
+    MINUTES_PER_DAY
+  );
 }
 
 /** Shift a clock-minute value to the anchored frame, canonical 0..1439. */
 function toAnchored(clockMinutes: number): number {
-  return ((clockMinutes - ANCHOR_MINUTES) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return (
+    (((clockMinutes - ANCHOR_MINUTES) % MINUTES_PER_DAY) + MINUTES_PER_DAY) %
+    MINUTES_PER_DAY
+  );
 }
 
 /** Shift an anchored-frame value back to a normal 0..1439 clock minute. */
@@ -146,7 +152,8 @@ export interface SleepRegularityIndexOutput {
   /** Number of distinct nights that contributed to at least one pair. */
   nightsUsed: number;
 }
-export type SleepRegularityIndexResult = MetricResult<SleepRegularityIndexOutput>;
+export type SleepRegularityIndexResult =
+  MetricResult<SleepRegularityIndexOutput>;
 
 /**
  * Compute the Sleep Regularity Index (Phillips et al. 2017).
@@ -213,8 +220,7 @@ export function computeSleepRegularityIndex(
     };
   }
 
-  const sri =
-    -100 + (200 / (MINUTES_PER_DAY * validPairs)) * matchSum;
+  const sri = -100 + (200 / (MINUTES_PER_DAY * validPairs)) * matchSum;
 
   return {
     value: {
@@ -405,7 +411,10 @@ export function computeChronotype(
     }
   }
 
-  if (freeMidpoints.length < minFreeDays || workMidpoints.length < minWorkDays) {
+  if (
+    freeMidpoints.length < minFreeDays ||
+    workMidpoints.length < minWorkDays
+  ) {
     return {
       value: null,
       reason: `Only ${freeMidpoints.length} free-day night(s) and ${workMidpoints.length} workday night(s) with usable sleep data (need >= ${minFreeDays} free and >= ${minWorkDays} work).`,

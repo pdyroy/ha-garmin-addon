@@ -299,7 +299,10 @@ function bandByDistance(sorted: EligibleEffort[]): EligibleEffort[][] {
   const bands: EligibleEffort[][] = [];
   for (const e of sorted) {
     const current = bands[bands.length - 1];
-    if (current && e.distanceMeters <= current[0]!.distanceMeters * BAND_RATIO) {
+    if (
+      current &&
+      e.distanceMeters <= current[0]!.distanceMeters * BAND_RATIO
+    ) {
       current.push(e);
     } else {
       bands.push([e]);
@@ -425,12 +428,17 @@ export function fitIndividualPowerLaw(
   };
 }
 
-function pickAnchorEffort(eligible: EligibleEffort[], now: Date): EligibleEffort {
+function pickAnchorEffort(
+  eligible: EligibleEffort[],
+  now: Date,
+): EligibleEffort {
   const recent = eligible.filter(
     (e) => ageDays(e.startedAt, now) <= ANCHOR_RECENCY_WINDOW_DAYS,
   );
   const pool = recent.length > 0 ? recent : eligible;
-  return pool.reduce((best, e) => (e.speedMPerMin > best.speedMPerMin ? e : best));
+  return pool.reduce((best, e) =>
+    e.speedMPerMin > best.speedMPerMin ? e : best,
+  );
 }
 
 const FIT_RACE_DISTANCES: Array<{
@@ -483,7 +491,8 @@ export function predictRaceTimesAdaptive(
   if ("value" in fit) {
     const anchor = pickAnchorEffort(eligible, now);
     exponent = RIEGEL_CORRECTED_EXPONENT;
-    coefficient = anchor.durationMinutes / Math.pow(anchor.distanceMeters, exponent);
+    coefficient =
+      anchor.durationMinutes / Math.pow(anchor.distanceMeters, exponent);
     model = {
       method: "riegel_fallback",
       exponent,

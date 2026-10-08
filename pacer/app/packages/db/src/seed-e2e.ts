@@ -206,7 +206,7 @@ async function seed(): Promise<void> {
         ruleId: "plan-honored-when-safe",
         fired: true,
         severity: "info",
-        message: "Plan day — no signals against your scheduled workout.",
+        message: "Plantag — nichts spricht gegen die geplante Einheit.",
         inputs: { plannedWorkoutType: "z2_run" },
       },
       {

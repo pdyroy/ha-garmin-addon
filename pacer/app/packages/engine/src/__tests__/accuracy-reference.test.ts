@@ -329,8 +329,8 @@ describe("Recovery Time — Hausswirth & Mujika (2013) reference values", () => 
      */
     const result = estimateRecoveryTime(12, 85, 25, null);
     expect(result.hoursUntilRecovered).toBe(48);
-    expect(result.factors).toContain("Hard session: base 48-72h recovery");
-    expect(result.factors).toContain("Prime readiness: -20% recovery");
+    expect(result.factors).toContain("Harte Einheit: Basis 48–72 h Erholung");
+    expect(result.factors).toContain("Optimale Readiness: −20 % Erholungszeit");
   });
 
   it("Test Case 2: Older (48), moderate readiness (45), maximal session (strain 18)", () => {
@@ -343,7 +343,9 @@ describe("Recovery Time — Hausswirth & Mujika (2013) reference values", () => 
      */
     const result = estimateRecoveryTime(18, 45, 48, null);
     expect(result.hoursUntilRecovered).toBe(96);
-    expect(result.factors).toContain("Maximal effort: base 72-96h recovery");
+    expect(result.factors).toContain(
+      "Maximale Belastung: Basis 72–96 h Erholung",
+    );
   });
 
   it("Test Case 3: Mid-age (35), high readiness (65), moderate session (strain 6)", () => {
@@ -356,7 +358,9 @@ describe("Recovery Time — Hausswirth & Mujika (2013) reference values", () => 
      */
     const result = estimateRecoveryTime(6, 65, 35, null);
     expect(result.hoursUntilRecovered).toBe(36);
-    expect(result.factors).toContain("Moderate session: base 24-48h recovery");
+    expect(result.factors).toContain(
+      "Moderate Einheit: Basis 24–48 h Erholung",
+    );
   });
 
   it("sleep debt > 60 min adds 15% recovery time", () => {
@@ -366,7 +370,9 @@ describe("Recovery Time — Hausswirth & Mujika (2013) reference values", () => 
      */
     const result = estimateRecoveryTime(6, 65, 35, 90);
     expect(result.hoursUntilRecovered).toBe(41);
-    expect(result.factors).toContain("Sleep debt >1h: +15% recovery");
+    expect(result.factors).toContain(
+      "Schlafdefizit > 1 h: +15 % Erholungszeit",
+    );
   });
 
   it("result is clamped between 6 and 96 hours", () => {

@@ -350,6 +350,11 @@ export function getZoneColor(zone: ReadinessZone): string {
 
 // ---- Explanation Generator ----
 
+/** German decimal comma for the explanation copy. */
+function fmtDe(n: number): string {
+  return String(n).replace(".", ",");
+}
+
 function generateExplanation(
   components: ReadinessComponents,
   baselines: Baselines,
@@ -362,25 +367,25 @@ function generateExplanation(
     const z = computeZScore(metric.hrv, baselines.hrv, baselines.hrvSD);
     if (z > 0.5) {
       factors.push({
-        label: `HRV ${Math.round(z * 10) / 10} SD above baseline`,
+        label: `HRV ${fmtDe(Math.round(z * 10) / 10)} SD über deinem Normalwert`,
         impact: components.hrv - 50,
       });
     } else if (z < -0.5) {
       factors.push({
-        label: `HRV ${Math.round(Math.abs(z) * 10) / 10} SD below baseline`,
+        label: `HRV ${fmtDe(Math.round(Math.abs(z) * 10) / 10)} SD unter deinem Normalwert`,
         impact: components.hrv - 50,
       });
     }
   } else if (components.hrv > 80 && metric.hrv !== null) {
     const pct = Math.round((metric.hrv / baselines.hrv - 1) * 100);
     factors.push({
-      label: `HRV ${pct > 0 ? pct + "% above" : Math.abs(pct) + "% below"} baseline`,
+      label: `HRV ${pct > 0 ? pct + " % über" : Math.abs(pct) + " % unter"} deinem Normalwert`,
       impact: components.hrv - 50,
     });
   } else if (components.hrv < 40 && metric.hrv !== null) {
     const pct = Math.round((1 - metric.hrv / baselines.hrv) * 100);
     factors.push({
-      label: `HRV ${pct}% below baseline`,
+      label: `HRV ${pct} % unter deinem Normalwert`,
       impact: components.hrv - 50,
     });
   }
@@ -388,7 +393,7 @@ function generateExplanation(
   if (components.sleepQuantity < 40 && metric.totalSleepMinutes !== null) {
     const hours = (metric.totalSleepMinutes / 60).toFixed(1);
     factors.push({
-      label: `only ${hours}h sleep`,
+      label: `nur ${hours.replace(".", ",")} h Schlaf`,
       impact: components.sleepQuantity - 50,
     });
   } else if (
@@ -397,21 +402,21 @@ function generateExplanation(
   ) {
     const hours = (metric.totalSleepMinutes / 60).toFixed(1);
     factors.push({
-      label: `${hours}h quality sleep`,
+      label: `${hours.replace(".", ",")} h erholsamer Schlaf`,
       impact: components.sleepQuantity - 50,
     });
   }
 
   if (components.trainingLoad < 40) {
     factors.push({
-      label: "this week's load is well above your recent normal",
+      label: "die Belastung dieser Woche liegt deutlich über deinem Normalwert",
       impact: components.trainingLoad - 50,
     });
   }
 
   if (components.stress < 40) {
     factors.push({
-      label: "elevated stress / low body battery",
+      label: "erhöhter Stress / niedrige Body Battery",
       impact: components.stress - 50,
     });
   }
@@ -424,13 +429,13 @@ function generateExplanation(
     );
     if (z > 1.0) {
       factors.push({
-        label: `resting HR elevated (${Math.round(z * 10) / 10} SD above baseline)`,
+        label: `Ruhepuls erhöht (${fmtDe(Math.round(z * 10) / 10)} SD über Normalwert)`,
         impact: components.restingHr - 50,
       });
     }
   } else if (components.restingHr < 40) {
     factors.push({
-      label: "resting HR above baseline",
+      label: "Ruhepuls über deinem Normalwert",
       impact: components.restingHr - 50,
     });
   }
@@ -440,7 +445,7 @@ function generateExplanation(
 
   const top = factors.slice(0, 2);
   if (top.length === 0)
-    return "Metrics are close to your baseline — normal training day.";
+    return "Deine Werte liegen nah an deinem Normalwert — normaler Trainingstag.";
 
   const parts = top.map((f) => f.label);
   const zone = getReadinessZone(
@@ -453,14 +458,15 @@ function generateExplanation(
   );
 
   const zoneAdvice: Record<ReadinessZone, string> = {
-    prime: "great day for intensity",
-    high: "normal training day",
-    moderate: "consider a moderate session",
-    low: "take it easy today",
-    poor: "rest or light recovery only",
+    prime: "guter Tag für Intensität",
+    high: "normaler Trainingstag",
+    moderate: "eher eine moderate Einheit",
+    low: "heute locker bleiben",
+    poor: "nur Ruhe oder leichte Erholung",
   };
 
-  return `${parts.join(" and ")} → ${zoneAdvice[zone]}.`;
+  const sentence = `${parts.join(" und ")} → ${zoneAdvice[zone]}.`;
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
 // ---- Main Calculator ----

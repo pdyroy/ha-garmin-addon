@@ -206,7 +206,7 @@ const fixtures: Array<{
       hardBlocks: [],
       firedRules: ["sparse-data-low-confidence"],
       maxConfidence: 0.2,
-      reasonIncludes: "sparse",
+      reasonIncludes: "wenig daten",
     },
   },
   {

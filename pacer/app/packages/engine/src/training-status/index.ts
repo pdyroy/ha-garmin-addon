@@ -55,64 +55,64 @@ export function classifyTrainingStatus(
     if (vo2maxDirection === "down") {
       status = "recovery";
       explanation =
-        "Training load is reduced and VO2max is declining. Your body may need more recovery time.";
+        "Die Trainingslast ist reduziert und die VO2max sinkt. Dein Körper braucht womöglich mehr Erholung.";
       recommendation =
-        "Continue reduced training. If VO2max doesn't stabilize in 1-2 weeks, gradually increase load.";
+        "Reduziert weitertrainieren. Stabilisiert sich die VO2max in 1–2 Wochen nicht, die Last schrittweise erhöhen.";
     } else {
       status = "peaking";
       explanation =
-        "You're tapering with maintained or improving fitness — ideal pre-competition state.";
+        "Du taperst bei gehaltener oder steigender Fitness — der ideale Zustand vor einem Wettkampf.";
       recommendation =
-        "Maintain current taper. This is the optimal window for a race or key workout. (Mujika & Padilla 2003)";
+        "Das Tapering so beibehalten. Jetzt ist das beste Fenster für einen Wettkampf oder eine Schlüsseleinheit. (Mujika & Padilla 2003)";
     }
   } else if (loadCategory === "low") {
     if (vo2maxDirection === "up") {
       status = "recovery";
       explanation =
-        "Low training load but fitness is still improving — likely recovering from a hard block.";
+        "Niedrige Trainingslast, aber die Fitness steigt noch — wahrscheinlich Erholung nach einem harten Block.";
       recommendation =
-        "Good recovery phase. Begin gradually increasing load when readiness scores return to 'High' or 'Prime'.";
+        "Gute Erholungsphase. Die Last wieder steigern, sobald die Readiness auf „Hoch“ oder „Optimal“ zurück ist.";
     } else {
       status = "detraining";
       explanation =
-        "Training load has been insufficient to maintain fitness. VO2max is stable or declining.";
+        "Die Trainingslast reicht nicht, um die Fitness zu halten. Die VO2max stagniert oder sinkt.";
       recommendation =
-        "Gradually increase training volume. Aim for ACWR 0.8-1.0 over the next 2 weeks. Avoid sudden spikes.";
+        "Den Umfang schrittweise erhöhen, Ziel ACWR 0,8–1,0 in den nächsten zwei Wochen. Plötzliche Sprünge vermeiden.";
     }
   } else if (loadCategory === "high") {
     if (vo2maxDirection === "up") {
       status = "productive";
       explanation =
-        "High training load AND improving VO2max — your body is adapting well to the stimulus.";
+        "Hohe Trainingslast UND steigende VO2max — dein Körper passt sich gut an den Reiz an.";
       recommendation =
-        "Continue current approach but monitor recovery closely. Ensure adequate sleep and nutrition.";
+        "So weitermachen, aber die Erholung genau beobachten. Auf genug Schlaf und Ernährung achten.";
     } else {
       status = "overreaching";
       explanation =
-        "Training load is high but fitness is not improving or declining — signs of functional overreaching.";
+        "Die Trainingslast ist hoch, die Fitness steigt aber nicht oder sinkt — Zeichen funktioneller Überlastung.";
       recommendation =
-        "Reduce volume by 30-40% for 1-2 weeks. (Meeusen et al. 2013: functional overreaching is recoverable with adequate rest)";
+        "Den Umfang für 1–2 Wochen um 30–40 % senken. (Meeusen et al. 2013: funktionelle Überlastung ist mit ausreichend Ruhe umkehrbar)";
     }
   } else {
     // Optimal load
     if (vo2maxDirection === "up") {
       status = "productive";
       explanation =
-        "Training load is well-managed and VO2max is improving. Excellent training adaptation.";
+        "Die Trainingslast ist gut dosiert und die VO2max steigt. Sehr gute Anpassung.";
       recommendation =
-        "Stay the course! Gradually progress load by 5-8% per week maximum.";
+        "Dranbleiben — die Last um höchstens 5–8 % pro Woche steigern.";
     } else if (vo2maxDirection === "down") {
       status = "unproductive";
       explanation =
-        "Training load appears adequate but VO2max is declining. May indicate non-training stressors (sleep, nutrition, illness).";
+        "Die Trainingslast wirkt passend, aber die VO2max sinkt. Das kann auf Stress außerhalb des Trainings hindeuten (Schlaf, Ernährung, Krankheit).";
       recommendation =
-        "Review recovery factors: sleep quality, nutrition, life stress. Consider a 3-5 day deload.";
+        "Erholungsfaktoren prüfen: Schlafqualität, Ernährung, Alltagsstress. Eine Deload-Phase von 3–5 Tagen erwägen.";
     } else {
       status = "maintaining";
       explanation =
-        "Training load and fitness are both stable. Good for maintenance phases.";
+        "Trainingslast und Fitness sind beide stabil. Gut für Erhaltungsphasen.";
       recommendation =
-        "If you want to improve, gradually increase either volume or intensity (not both). If maintaining is the goal, continue as-is.";
+        "Willst du dich verbessern, steigere schrittweise Umfang oder Intensität (nicht beides). Ist Halten das Ziel, mach weiter wie bisher.";
     }
   }
 
@@ -171,44 +171,44 @@ export function estimateRecoveryTime(
   let baseHours: number;
   if (sessionStrain <= 5) {
     baseHours = 18; // easy session
-    factors.push("Easy session: base 12-24h recovery");
+    factors.push("Lockere Einheit: Basis 12–24 h Erholung");
   } else if (sessionStrain <= 10) {
     baseHours = 36; // moderate session
-    factors.push("Moderate session: base 24-48h recovery");
+    factors.push("Moderate Einheit: Basis 24–48 h Erholung");
   } else if (sessionStrain <= 16) {
     baseHours = 60; // hard session
-    factors.push("Hard session: base 48-72h recovery");
+    factors.push("Harte Einheit: Basis 48–72 h Erholung");
   } else {
     baseHours = 84; // maximal effort
-    factors.push("Maximal effort: base 72-96h recovery");
+    factors.push("Maximale Belastung: Basis 72–96 h Erholung");
   }
 
   // Readiness modifier
   let modifier = 1.0;
   if (readinessScore >= 80) {
     modifier *= 0.8;
-    factors.push("Prime readiness: -20% recovery");
+    factors.push("Optimale Readiness: −20 % Erholungszeit");
   } else if (readinessScore >= 60) {
     // No modifier
   } else if (readinessScore >= 40) {
     modifier *= 1.2;
-    factors.push("Moderate readiness: +20% recovery");
+    factors.push("Moderate Readiness: +20 % Erholungszeit");
   } else {
     modifier *= 1.4;
-    factors.push("Low readiness: +40% recovery");
+    factors.push("Niedrige Readiness: +40 % Erholungszeit");
   }
 
   // Age modifier (10% per decade over 40)
   if (age !== null && age > 40) {
     const decades = (age - 40) / 10;
     modifier *= 1 + decades * 0.1;
-    factors.push(`Age ${age}: +${Math.round(decades * 10)}% recovery`);
+    factors.push(`Alter ${age}: +${Math.round(decades * 10)} % Erholungszeit`);
   }
 
   // Sleep debt modifier
   if (sleepDebtMinutes !== null && sleepDebtMinutes > 60) {
     modifier *= 1.15;
-    factors.push("Sleep debt >1h: +15% recovery");
+    factors.push("Schlafdefizit > 1 h: +15 % Erholungszeit");
   }
 
   const hoursUntilRecovered = Math.round(baseHours * modifier);

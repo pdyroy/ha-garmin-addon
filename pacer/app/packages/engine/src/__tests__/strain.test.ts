@@ -145,9 +145,7 @@ describe("computeACWR", () => {
   it("decouples acute week from chronic denominator", () => {
     // A pure 7-day spike with nothing before it: the acute week must not
     // leak into the chronic average it's being compared against.
-    const strains = [
-      20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0,
-    ];
+    const strains = [20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0];
     const result = computeACWR(strains);
     // Chronic window (days 8-14) is all zeros → ratio undefined, not diluted
     // by folding the acute 20s into a shared 14-day average.
@@ -189,10 +187,7 @@ describe("computeACWR_EWMA", () => {
   });
 
   it("returns > 1 when the most recent week ramps above prior history", () => {
-    const loads = [
-      ...new Array(21).fill(5),
-      ...new Array(7).fill(20),
-    ];
+    const loads = [...new Array(21).fill(5), ...new Array(7).fill(20)];
     const result = computeACWR_EWMA(loads);
     expect(result.ratio).toBeGreaterThan(1);
     expect(result.chronicLoad).toBeGreaterThan(0);

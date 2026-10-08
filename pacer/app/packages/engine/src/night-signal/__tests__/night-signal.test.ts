@@ -9,7 +9,9 @@ function dateAt(offsetDays: number): string {
   return new Date(t).toISOString().slice(0, 10);
 }
 
-function makeNight(overrides: Partial<DailyMetricInput> = {}): DailyMetricInput {
+function makeNight(
+  overrides: Partial<DailyMetricInput> = {},
+): DailyMetricInput {
   return {
     date: "2026-01-01",
     sleepScore: null,
@@ -69,7 +71,10 @@ describe("computeNightSignalSeries — quorum / baseline warm-up", () => {
   });
 
   it("classifies a night at the personal baseline as green once warmed up", () => {
-    const nights = [...stableWarmup(), makeNight({ date: dateAt(7), restingHr: 60 })];
+    const nights = [
+      ...stableWarmup(),
+      makeNight({ date: dateAt(7), restingHr: 60 }),
+    ];
     const series = computeNightSignalSeries(nights);
     const last = series[7]!;
 
@@ -83,17 +88,26 @@ describe("computeNightSignalSeries — quorum / baseline warm-up", () => {
 
 describe("computeNightSignalSeries — thresholds", () => {
   it("does not flag a night within normal fluctuation of the baseline", () => {
-    const nights = [...stableWarmup(), makeNight({ date: dateAt(7), restingHr: 62 })]; // +2
+    const nights = [
+      ...stableWarmup(),
+      makeNight({ date: dateAt(7), restingHr: 62 }),
+    ]; // +2
     expect(computeNightSignalSeries(nights)[7]!.state).toBe("green");
   });
 
   it("flags yellow exactly at the 3 bpm threshold", () => {
-    const nights = [...stableWarmup(), makeNight({ date: dateAt(7), restingHr: 63 })]; // +3
+    const nights = [
+      ...stableWarmup(),
+      makeNight({ date: dateAt(7), restingHr: 63 }),
+    ]; // +3
     expect(computeNightSignalSeries(nights)[7]!.state).toBe("yellow");
   });
 
   it("emits yellow, never red, for a single elevated night — a lone deviation is not an alarm", () => {
-    const nights = [...stableWarmup(), makeNight({ date: dateAt(7), restingHr: 65 })]; // +5, over red threshold
+    const nights = [
+      ...stableWarmup(),
+      makeNight({ date: dateAt(7), restingHr: 65 }),
+    ]; // +5, over red threshold
     const last = computeNightSignalSeries(nights)[7]!;
 
     expect(last.state).toBe("yellow");
@@ -176,7 +190,10 @@ describe("computeNightSignalSeries — baseline is a median, not a mean", () => 
   });
 
   it("never lets tonight's own reading contaminate tonight's baseline", () => {
-    const nights = [...stableWarmup(), makeNight({ date: dateAt(7), restingHr: 200 })];
+    const nights = [
+      ...stableWarmup(),
+      makeNight({ date: dateAt(7), restingHr: 200 }),
+    ];
     const last = computeNightSignalSeries(nights)[7]!;
 
     // Baseline must stay at the prior 7 nights' median (60), not shift
@@ -191,7 +208,10 @@ describe("getLatestNightSignal", () => {
   });
 
   it("returns the most recent night's result", () => {
-    const nights = [...stableWarmup(), makeNight({ date: dateAt(7), restingHr: 60 })];
+    const nights = [
+      ...stableWarmup(),
+      makeNight({ date: dateAt(7), restingHr: 60 }),
+    ];
     const latest = getLatestNightSignal(nights);
 
     expect(latest?.date).toBe(dateAt(7));

@@ -59,11 +59,11 @@ export function computeTargetStrain(
     ReadinessZone,
     { min: number; max: number; label: string }
   > = {
-    prime: { min: 14, max: 18, label: "All-out" },
-    high: { min: 11, max: 15, label: "Vigorous" },
-    moderate: { min: 8, max: 12, label: "Moderate" },
-    low: { min: 4, max: 9, label: "Light" },
-    poor: { min: 0, max: 6, label: "Recovery" },
+    prime: { min: 14, max: 18, label: "Maximal" },
+    high: { min: 11, max: 15, label: "Fordernd" },
+    moderate: { min: 8, max: 12, label: "Moderat" },
+    low: { min: 4, max: 9, label: "Leicht" },
+    poor: { min: 0, max: 6, label: "Erholung" },
   };
   const base = defaults[zone];
 
@@ -96,15 +96,15 @@ export function computeTargetStrain(
 function rationaleFor(zone: ReadinessZone): string {
   switch (zone) {
     case "prime":
-      return "Your body is primed for hard work — chase a peak session today.";
+      return "Dein Körper ist bereit für harte Arbeit — heute darf es eine Schlüsseleinheit sein.";
     case "high":
-      return "Good recovery — capacity for a quality session is high.";
+      return "Gut erholt — Kapazität für eine Qualitätseinheit ist da.";
     case "moderate":
-      return "Recovery is partial — train, but stay in the aerobic zone.";
+      return "Teilweise erholt — trainieren ja, aber im aeroben Bereich bleiben.";
     case "low":
-      return "Recovery is impaired — keep effort easy and conversational.";
+      return "Erholung eingeschränkt — locker bleiben, im Plaudertempo.";
     case "poor":
-      return "Recovery is poor — prioritise rest, mobility, or a short walk.";
+      return "Schlecht erholt — Ruhe, Mobilität oder ein kurzer Spaziergang haben Vorrang.";
   }
 }
 

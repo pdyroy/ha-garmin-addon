@@ -121,8 +121,9 @@ function getRestRecommendation(reason: string): WorkoutRecommendation {
   return {
     sportType: "rest",
     workoutType: "rest",
-    title: "Rest Day",
-    description: "Complete rest or light walking. Your body needs recovery.",
+    title: "Ruhetag",
+    description:
+      "Komplette Ruhe oder ein lockerer Spaziergang. Dein Körper braucht Erholung.",
     targetDurationMin: 0,
     targetDurationMax: 20,
     targetHrZoneLow: 1,
@@ -132,7 +133,7 @@ function getRestRecommendation(reason: string): WorkoutRecommendation {
     structure: [
       {
         phase: "main",
-        description: "Light walk or complete rest",
+        description: "Lockerer Spaziergang oder komplette Ruhe",
         durationMinutes: 20,
         hrZone: 1,
       },
@@ -156,16 +157,16 @@ function getActiveRecoveryRecommendation(
   reason: string,
 ): WorkoutRecommendation {
   const descriptions: Record<string, string> = {
-    running: "Very easy jog or walk — conversational pace only",
-    cycling: "Easy spin — light resistance, high cadence",
-    strength: "Mobility work, foam rolling, and light stretching",
+    running: "Sehr lockeres Traben oder Gehen — nur Plaudertempo",
+    cycling: "Locker kurbeln — wenig Widerstand, hohe Trittfrequenz",
+    strength: "Mobilität, Faszienrolle und leichtes Dehnen",
   };
-  const desc = descriptions[sport] ?? "Light movement — keep it easy and short";
+  const desc = descriptions[sport] ?? "Leichte Bewegung — locker und kurz";
 
   return {
     sportType: sport,
     workoutType: "active_recovery",
-    title: "Active Recovery",
+    title: "Aktive Erholung",
     description: desc,
     targetDurationMin: 30,
     targetDurationMax: 30,
@@ -176,14 +177,14 @@ function getActiveRecoveryRecommendation(
     structure: [
       {
         phase: "warmup",
-        description: "Gentle start",
+        description: "Sanfter Einstieg",
         durationMinutes: 5,
         hrZone: 1,
       },
       { phase: "main", description: desc, durationMinutes: 20, hrZone: 1 },
       {
         phase: "cooldown",
-        description: "Easy stretching",
+        description: "Leichtes Dehnen",
         durationMinutes: 5,
         hrZone: 1,
       },
@@ -220,37 +221,37 @@ function recommendForPoorReadiness(
   if (!hasAnySignal) {
     return getActiveRecoveryRecommendation(
       sport,
-      "Readiness is poor — light active recovery to promote blood flow.",
+      "Readiness schwach — leichte aktive Erholung für die Durchblutung.",
     );
   }
 
   // Critical rest triggers — any one is sufficient for complete rest
   if (recovery.acwr !== null && recovery.acwr > 1.5) {
     return getRestRecommendation(
-      `ACWR is ${recovery.acwr.toFixed(2)} — high injury risk zone (>1.5). Complete rest recommended.`,
+      `ACWR bei ${recovery.acwr.toFixed(2).replace(".", ",")} — hohes Verletzungsrisiko (> 1,5). Komplette Ruhe empfohlen.`,
     );
   }
   if (recovery.tsb !== null && recovery.tsb < -25) {
     return getRestRecommendation(
-      `TSB is ${recovery.tsb.toFixed(0)} — deep overreach zone. Rest to prevent overtraining.`,
+      `TSB bei ${recovery.tsb.toFixed(0)} — deutliche Überlastung. Ruhe, um Übertraining zu vermeiden.`,
     );
   }
   if (recovery.bodyBattery !== null && recovery.bodyBattery < 20) {
     return getRestRecommendation(
-      `Body Battery critically low (${recovery.bodyBattery}%). Rest today.`,
+      `Body Battery kritisch niedrig (${recovery.bodyBattery} %). Heute ruhen.`,
     );
   }
   if (recovery.sleepDebtMinutes !== null && recovery.sleepDebtMinutes > 180) {
     const hours = (recovery.sleepDebtMinutes / 60).toFixed(1);
     return getRestRecommendation(
-      `Sleep debt is ${hours}h — prioritize rest and catch up on sleep.`,
+      `Schlafdefizit von ${hours.replace(".", ",")} h — Ruhe und Schlaf nachholen haben Vorrang.`,
     );
   }
 
   // Poor readiness but no critical signals → active recovery
   return getActiveRecoveryRecommendation(
     sport,
-    "Readiness is poor but no critical risk signals — light active recovery to promote blood flow and adaptation.",
+    "Readiness schwach, aber keine kritischen Signale — leichte aktive Erholung für Durchblutung und Anpassung.",
   );
 }
 
@@ -284,7 +285,7 @@ export function modulateWorkout(
     return templateToRecommendation(
       easy,
       readinessZone,
-      "Readiness is low — swapped hard session for easy recovery.",
+      "Readiness niedrig — harte Einheit gegen lockere Erholung getauscht.",
     );
   }
 
@@ -338,15 +339,15 @@ function getModulationExplanation(
 ): string {
   switch (zone) {
     case "prime":
-      return `Your readiness is Prime — great day for ${template.title.toLowerCase()}. Push the pace if it feels right!`;
+      return `Readiness optimal — ein guter Tag für „${template.title}“. Gib Gas, wenn es sich gut anfühlt.`;
     case "high":
-      return `Readiness is good — ${template.title.toLowerCase()} as planned.`;
+      return `Readiness gut — „${template.title}“ wie geplant.`;
     case "moderate":
-      return `Moderate readiness — running ${template.title.toLowerCase()} with slightly reduced volume (-10%).`;
+      return `Readiness moderat — „${template.title}“ mit etwas weniger Umfang (−10 %).`;
     case "low":
-      return `Low readiness — keeping it easy today.`;
+      return `Readiness niedrig — heute bleibt es locker.`;
     default:
-      return `${template.title} scheduled for today.`;
+      return `„${template.title}“ steht heute an.`;
   }
 }
 
@@ -373,7 +374,7 @@ export function generateDailyWorkout(
     return templateToRecommendation(
       easy,
       readinessZone,
-      "Forced easy day — you've had 2+ hard sessions in a row.",
+      "Pflicht-Ruhetag light — du hattest zwei oder mehr harte Einheiten in Folge.",
     );
   }
 
@@ -383,7 +384,7 @@ export function generateDailyWorkout(
   const todaySlot = weekTemplate.find((s) => s.dayIndex === dayOfWeek);
   if (!todaySlot) {
     // Rest day in the weekly plan template
-    return getRestRecommendation("Scheduled rest day in your weekly plan.");
+    return getRestRecommendation("Geplanter Ruhetag in deinem Wochenplan.");
   }
 
   // Find the corresponding workout template
@@ -393,7 +394,7 @@ export function generateDailyWorkout(
     return templateToRecommendation(
       easy,
       readinessZone,
-      "Default easy session.",
+      "Standard: lockere Einheit.",
     );
   }
 
@@ -437,7 +438,7 @@ export function adjustDifficulty(
         durationMinutes: Math.round(b.durationMinutes * 0.8),
         hrZone: b.hrZone ? Math.max(1, b.hrZone - 1) : undefined,
       })),
-      explanation: "Adjusted down — taking it easier today.",
+      explanation: "Heruntergestuft — heute etwas lockerer.",
     };
   }
 
@@ -453,6 +454,6 @@ export function adjustDifficulty(
       durationMinutes: Math.round(b.durationMinutes * 1.1),
       hrZone: b.hrZone ? Math.min(5, b.hrZone + 1) : undefined,
     })),
-    explanation: "Adjusted up — feeling fresh, let's push it!",
+    explanation: "Hochgestuft — du fühlst dich frisch, also los.",
   };
 }

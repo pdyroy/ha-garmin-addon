@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  fitIndividualPowerLaw,
-  predictRaceTimesAdaptive,
-  type RaceEffortInput,
-} from "../index";
+import type { RaceEffortInput } from "../index";
+import { fitIndividualPowerLaw, predictRaceTimesAdaptive } from "../index";
 
 const NOW = new Date("2026-08-14T00:00:00Z");
 
@@ -14,7 +11,12 @@ function effort(
   durationMinutes: number,
   startedAt: string,
 ): RaceEffortInput {
-  return { sportType, distanceMeters, durationMinutes, startedAt: new Date(startedAt) };
+  return {
+    sportType,
+    distanceMeters,
+    durationMinutes,
+    startedAt: new Date(startedAt),
+  };
 }
 
 /** A synthetic athlete that exactly obeys T = C × D^k, anchored on a real
@@ -86,13 +88,19 @@ describe("fitIndividualPowerLaw", () => {
 
   it("fits an exponent close to the synthetic athlete's true k", () => {
     const trueK = 1.1;
-    const efforts = syntheticEfforts(trueK, [3000, 5000, 10000, 21097.5, 42195]);
+    const efforts = syntheticEfforts(
+      trueK,
+      [3000, 5000, 10000, 21097.5, 42195],
+    );
     const result = fitIndividualPowerLaw(efforts, NOW);
-    if ("value" in result) throw new Error(`expected a fit, got: ${result.reason}`);
+    if ("value" in result)
+      throw new Error(`expected a fit, got: ${result.reason}`);
     expect(result.exponent).toBeCloseTo(trueK, 2);
     expect(result.rSquared).toBeGreaterThan(0.99);
     expect(result.effortsUsed).toBe(5);
-    expect(result.distanceBandsMeters).toEqual([3000, 5000, 10000, 21097.5, 42195]);
+    expect(result.distanceBandsMeters).toEqual([
+      3000, 5000, 10000, 21097.5, 42195,
+    ]);
   });
 
   it("keeps the fastest effort when the same distance is run more than once", () => {
@@ -121,15 +129,34 @@ describe("fitIndividualPowerLaw", () => {
       effort("running", 10000, 53, "2026-06-15T00:00:00Z"),
     ];
     // Same off-trend half-marathon time in both cases — only its age differs.
-    const outlierFresh = effort("running", 21097.5, 100, "2026-07-01T00:00:00Z");
-    const outlierStale = effort("running", 21097.5, 100, "2018-07-01T00:00:00Z");
+    const outlierFresh = effort(
+      "running",
+      21097.5,
+      100,
+      "2026-07-01T00:00:00Z",
+    );
+    const outlierStale = effort(
+      "running",
+      21097.5,
+      100,
+      "2018-07-01T00:00:00Z",
+    );
 
-    const withFreshOutlier = fitIndividualPowerLaw([...base, outlierFresh], NOW);
-    const withStaleOutlier = fitIndividualPowerLaw([...base, outlierStale], NOW);
+    const withFreshOutlier = fitIndividualPowerLaw(
+      [...base, outlierFresh],
+      NOW,
+    );
+    const withStaleOutlier = fitIndividualPowerLaw(
+      [...base, outlierStale],
+      NOW,
+    );
 
     // Fully weighted, the off-trend half-marathon drags the fitted exponent
     // outside the physiologically plausible range, so the fit is rejected.
-    expect(withFreshOutlier).toEqual({ value: null, reason: expect.any(String) });
+    expect(withFreshOutlier).toEqual({
+      value: null,
+      reason: expect.any(String),
+    });
 
     // Decayed to near-zero weight by its 8-year age, the same value no
     // longer stops a well-supported fit from being found.

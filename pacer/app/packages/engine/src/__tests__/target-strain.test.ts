@@ -9,7 +9,7 @@ describe("computeTargetStrain", () => {
   it("maps prime readiness to all-out band", () => {
     const band = computeTargetStrain(90);
     expect(band.readinessZone).toBe("prime");
-    expect(band.label).toBe("All-out");
+    expect(band.label).toBe("Maximal");
     expect(band.min).toBeGreaterThanOrEqual(13);
     expect(band.max).toBeGreaterThanOrEqual(15);
     expect(band.max).toBeLessThanOrEqual(21);
@@ -18,7 +18,7 @@ describe("computeTargetStrain", () => {
   it("maps poor readiness to recovery band", () => {
     const band = computeTargetStrain(10);
     expect(band.readinessZone).toBe("poor");
-    expect(band.label).toBe("Recovery");
+    expect(band.label).toBe("Erholung");
     expect(band.max).toBeLessThanOrEqual(10);
   });
 

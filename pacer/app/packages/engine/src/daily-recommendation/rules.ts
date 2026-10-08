@@ -154,7 +154,7 @@ export function lowReadinessBlocksHard(
   return traceRule(input, {
     ruleId: "low-readiness-blocks-hard",
     severity: "block",
-    message: "Readiness is low, so intensity should be reduced today.",
+    message: "Die Readiness ist niedrig — heute die Intensität senken.",
     inputs: {
       score: input.readiness?.score ?? null,
       zone: input.readiness?.zone ?? null,
@@ -192,7 +192,8 @@ export function acwrSpikeBlocksHard(
   return traceRule(input, {
     ruleId: "acwr-spike-blocks-hard",
     severity: "block",
-    message: "Recent load spiked above the safe ACWR range.",
+    message:
+      "Die Belastung ist zuletzt über den sicheren ACWR-Bereich gestiegen.",
     inputs: { acwr: input.load.acwr },
     predicate: (candidate) =>
       candidate.load.acwr !== null && candidate.load.acwr > 1.5,
@@ -205,7 +206,7 @@ export function acwrVeryLowSuggestsLightBuild(
   return traceRule(input, {
     ruleId: "acwr-very-low-suggests-light-build",
     severity: "warn",
-    message: "Training load is low; use an easy build today.",
+    message: "Die Trainingslast ist niedrig — heute locker aufbauen.",
     inputs: { acwr: input.load.acwr },
     predicate: (candidate) =>
       candidate.load.acwr !== null && candidate.load.acwr < 0.8,
@@ -218,7 +219,7 @@ export function tsbOverreachingSuggestsDeload(
   return traceRule(input, {
     ruleId: "tsb-overreaching-suggests-deload",
     severity: "warn",
-    message: "Training stress balance suggests overreaching.",
+    message: "Die Form (TSB) deutet auf Überlastung hin.",
     inputs: {
       tsb: input.load.tsb,
       consecutiveHardDays: input.load.consecutiveHardDays,
@@ -234,7 +235,7 @@ export function consecutiveHardSuggestsRecovery(
   return traceRule(input, {
     ruleId: "consecutive-hard-suggests-recovery",
     severity: "warn",
-    message: "Three or more hard days call for recovery.",
+    message: "Nach drei oder mehr harten Tagen ist Erholung dran.",
     inputs: { consecutiveHardDays: input.load.consecutiveHardDays },
     predicate: (candidate) => candidate.load.consecutiveHardDays >= 3,
   });
@@ -246,7 +247,7 @@ export function raceWeekProtectsTaper(
   return traceRule(input, {
     ruleId: "race-week-protects-taper",
     severity: "block",
-    message: "Race week favors tapering over hard training.",
+    message: "In der Wettkampfwoche zählt Tapering mehr als hartes Training.",
     inputs: {
       raceDateDaysAway: input.raceDateDaysAway,
       plannedIntensity: input.weeklyPlan?.plannedToday?.intensity ?? null,
@@ -260,7 +261,7 @@ export function raceDayRest(input: DailyRecommendationInput): RuleTrace {
   return traceRule(input, {
     ruleId: "race-day-rest",
     severity: "block",
-    message: "Race day is protected for racing or rest.",
+    message: "Der Wettkampftag gehört dem Rennen oder der Ruhe.",
     inputs: {
       raceDateDaysAway: input.raceDateDaysAway,
       plannedWorkoutType: input.weeklyPlan?.plannedToday?.workoutType ?? null,
@@ -275,7 +276,7 @@ export function interventionRecentRespects(
   return traceRule(input, {
     ruleId: "intervention-recent-respects",
     severity: "warn",
-    message: "Recent bodywork suggests easing back one step.",
+    message: "Nach der letzten Behandlung eine Stufe zurücknehmen.",
     inputs: { recentInterventions: input.recentInterventions },
     predicate: hasRecentRecoveryIntervention,
   });
@@ -287,7 +288,7 @@ export function sleepDebtBlocksHard(
   return traceRule(input, {
     ruleId: "sleep-debt-blocks-hard",
     severity: "block",
-    message: "Sleep debt is high, so hard training is blocked.",
+    message: "Das Schlafdefizit ist hoch — hartes Training ist heute gesperrt.",
     inputs: { sleepDebtMin: input.readiness?.sleepDebtMin ?? null },
     predicate: (candidate) =>
       (candidate.readiness?.sleepDebtMin ?? null) !== null &&
@@ -301,7 +302,7 @@ export function planHonoredWhenSafe(
   return traceRule(input, {
     ruleId: "plan-honored-when-safe",
     severity: "info",
-    message: "Plan day — no signals against your scheduled workout.",
+    message: "Plantag — nichts spricht gegen die geplante Einheit.",
     inputs: { plannedToday: input.weeklyPlan?.plannedToday ?? null },
     predicate: (candidate) =>
       candidate.weeklyPlan?.plannedToday != null &&
@@ -316,7 +317,7 @@ export function weeklyQuotaMetSuggestsRest(
   return traceRule(input, {
     ruleId: "weekly-quota-met-suggests-rest",
     severity: "info",
-    message: "Weekly workout quota is already met.",
+    message: "Das Wochenpensum ist schon erfüllt.",
     inputs: {
       sessionsThisWeek: input.weeklyPlan?.sessionsThisWeek ?? null,
       plannedThisWeek: input.weeklyPlan?.plannedThisWeek ?? null,
@@ -336,7 +337,7 @@ export function sparseDataLowConfidence(
   return traceRule(input, {
     ruleId: "sparse-data-low-confidence",
     severity: "info",
-    message: "Data is sparse, so this recommendation is conservative.",
+    message: "Wenig Daten — die Empfehlung ist deshalb vorsichtig.",
     inputs: {
       readiness: input.readiness,
       acwr: input.load.acwr,

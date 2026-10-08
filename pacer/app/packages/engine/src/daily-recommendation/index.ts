@@ -271,7 +271,7 @@ function buildReason(rules: RuleTrace[]): string {
     );
     return (
       sparseData?.message ??
-      "Plan day — no signals against your scheduled workout."
+      "Plantag — nichts spricht gegen die geplante Einheit."
     );
   }
 

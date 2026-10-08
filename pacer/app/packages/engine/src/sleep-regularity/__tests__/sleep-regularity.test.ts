@@ -10,7 +10,9 @@ import {
 } from "..";
 
 // Helper to create a metric with defaults, mirroring readiness.test.ts's makeMetric.
-function makeMetric(overrides: Partial<DailyMetricInput> = {}): DailyMetricInput {
+function makeMetric(
+  overrides: Partial<DailyMetricInput> = {},
+): DailyMetricInput {
   return {
     date: "2026-03-15",
     sleepScore: null,
@@ -126,8 +128,16 @@ describe("computeSleepRegularityIndex", () => {
 
   it("ignores an unrelated night more than a day away (no false pairing)", () => {
     const records = [
-      makeMetric({ date: "2024-01-01", sleepStartTime: "23:00", sleepEndTime: "07:00" }),
-      makeMetric({ date: "2024-02-15", sleepStartTime: "23:00", sleepEndTime: "07:00" }),
+      makeMetric({
+        date: "2024-01-01",
+        sleepStartTime: "23:00",
+        sleepEndTime: "07:00",
+      }),
+      makeMetric({
+        date: "2024-02-15",
+        sleepStartTime: "23:00",
+        sleepEndTime: "07:00",
+      }),
     ];
     const result = computeSleepRegularityIndex(records, { minValidPairs: 0 });
     expect(result.value).not.toBeNull();
@@ -153,8 +163,8 @@ describe("computeBedtimeVariability", () => {
     // 23:45, 00:15, 23:45, 00:15, 23:45 — a naive mean of raw clock minutes
     // (1425, 15, 1425, 15, 1425) would give ~12:00. The true circular
     // average is ~23:57, close to both inputs, with a small SD.
-    const records = ["23:45", "00:15", "23:45", "00:15", "23:45"].map(
-      (t, i) => makeMetric({ date: dateAt(i), sleepStartTime: t }),
+    const records = ["23:45", "00:15", "23:45", "00:15", "23:45"].map((t, i) =>
+      makeMetric({ date: dateAt(i), sleepStartTime: t }),
     );
     const result = computeBedtimeVariability(records);
     expect(result.value).not.toBeNull();
@@ -199,9 +209,21 @@ describe("computeSleepMidpointVariability", () => {
     // tightly clustered around midnight. A naive mean of raw clock minutes
     // (0, 1380, 60) would give ~08:00; the true circular center is ~00:00.
     const records = [
-      makeMetric({ date: dateAt(0), sleepStartTime: "23:00", sleepEndTime: "01:00" }),
-      makeMetric({ date: dateAt(1), sleepStartTime: "22:00", sleepEndTime: "00:00" }),
-      makeMetric({ date: dateAt(2), sleepStartTime: "00:00", sleepEndTime: "02:00" }),
+      makeMetric({
+        date: dateAt(0),
+        sleepStartTime: "23:00",
+        sleepEndTime: "01:00",
+      }),
+      makeMetric({
+        date: dateAt(1),
+        sleepStartTime: "22:00",
+        sleepEndTime: "00:00",
+      }),
+      makeMetric({
+        date: dateAt(2),
+        sleepStartTime: "00:00",
+        sleepEndTime: "02:00",
+      }),
     ];
     const result = computeSleepMidpointVariability(records, { minNights: 3 });
     expect(result.value).not.toBeNull();
@@ -281,9 +303,21 @@ describe("computeChronotype", () => {
 
   it("returns null with a reason when free or work days are under quorum", () => {
     const records = [
-      makeMetric({ date: "2024-01-06", sleepStartTime: "00:00", sleepEndTime: "08:00" }), // Sat
-      makeMetric({ date: "2024-01-01", sleepStartTime: "23:00", sleepEndTime: "07:00" }), // Mon
-      makeMetric({ date: "2024-01-02", sleepStartTime: "23:00", sleepEndTime: "07:00" }), // Tue
+      makeMetric({
+        date: "2024-01-06",
+        sleepStartTime: "00:00",
+        sleepEndTime: "08:00",
+      }), // Sat
+      makeMetric({
+        date: "2024-01-01",
+        sleepStartTime: "23:00",
+        sleepEndTime: "07:00",
+      }), // Mon
+      makeMetric({
+        date: "2024-01-02",
+        sleepStartTime: "23:00",
+        sleepEndTime: "07:00",
+      }), // Tue
     ];
     const result = computeChronotype(records);
     expect(result.value).toBeNull();

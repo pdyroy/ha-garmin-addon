@@ -343,7 +343,13 @@ export function classifyHrvRhrQuadrant(
   const minBaselineDays = options?.minBaselineDays ?? DEFAULT_MIN_BASELINE_DAYS;
   const anchorDate = mostRecentMonday(asOfDate);
 
-  const hrvM7Values = collectWindow(history, "hrv", asOfDate, M7_WINDOW_DAYS, true);
+  const hrvM7Values = collectWindow(
+    history,
+    "hrv",
+    asOfDate,
+    M7_WINDOW_DAYS,
+    true,
+  );
   if (hrvM7Values.length < minM7Days) {
     return {
       value: null,
