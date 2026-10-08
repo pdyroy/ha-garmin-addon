@@ -1,5 +1,87 @@
 # Changelog
 
+## 2.0.0
+
+A full audit and overhaul: correctness fixes across the data path, a leaner
+runtime, and a new interface.
+
+### Fixed
+
+- **Weights with a decimal comma were stored ten times too heavy.** The
+  strength log, body weight/height and reference values used number inputs;
+  in a German-locale browser those drop the comma, so "62,5" kg was saved as
+  625 kg and an RPE of "8,5" was rejected as 85. Decimal fields now accept
+  "62,5" and "62.5" alike, and a typo is reported instead of guessed at.
+- **"Today" is your day, not the server's.** Every router computed its
+  calendar day with `toISOString()`, i.e. in UTC. East of UTC the morning
+  readiness check read *yesterday's* row until UTC midnight caught up
+  (Brisbane: until 10:00). All day boundaries now use the athlete's zone —
+  the profile zone, falling back to the `user_timezone` option the sync and
+  the HA sensors already used, so web UI and sensors agree. The UI no longer
+  shows times in UTC when the profile zone was never set.
+- **One CTL on the Training page.** The CTL/ATL/TSB tiles came from a
+  strain-scaled 42-day window seeded at zero and showed roughly a tenth of the
+  value the chart beside them plotted under the same label. They now read
+  the chart's series.
+- **ACWR gauge ticks** sat at equal distances for unequal values
+  (0 / 0.8 / 1.3 / 1.5 / 2.0), so the marker read against the wrong number.
+- **Load focus** no longer draws a fixed 70/30 donut as if it were measured;
+  it states the category the engine actually computes.
+- **Coach:** every message in the history was labelled with the currently
+  selected specialist; the input sat underneath the mobile navigation bar;
+  stored disclaimers and quality badges were fed back to the model as history;
+  a dead abort controller pretended to cancel requests.
+- **Insights:** the best readiness zone ("prime") received weaker advice than
+  "high"; the ramp-rate insight labelled CTL points per week as a percentage.
+- **Security:** the AI API key was passed to the ingress proxy — the one
+  process reachable from the hassio network — because the scrub list still
+  named the old `OPENROUTER_API_KEY`.
+- **Supervision:** a crashed Strava sync was never restarted, and a restarted
+  Garmin sync stopped backing up to `/share/`.
+- Saving health information did nothing for a user without a profile row;
+  it is an upsert now.
+- Coach-memory embeddings no longer fall back to the chat model, whose
+  vectors could never match the stored ones.
+- Hydration errors: the Journal history nested buttons inside a button, the
+  Correlations matrix rendered keyless fragments, and the home page streamed
+  unresolved prefetches into client components.
+- The closed "Mehr" sheet on phones stayed in the tab order and the
+  accessibility tree.
+- The UI showed version `0.24.0`; it now shows the add-on version.
+- The dark-mode fallback stylesheet had broken shadow declarations.
+
+### Changed
+
+- **New interface.** One token system, declared once per colour with
+  `light-dark()`, with a fixed status vocabulary (good / caution / elevated /
+  concern / info) that replaces 591 hard-coded colour classes — green-400 text
+  on white failed contrast across the light theme. Icons replace emoji
+  throughout. A sidebar with the Pacer mark, data freshness with a sync
+  button, theme switch and version; the active section's pages listed beneath
+  it. One page header style, sentence-case section headings, themed charts.
+- **Heute, redesigned.** Readiness and today's recommendation lead side by
+  side; the readiness card carries its four drivers, confidence and data
+  freshness. Quick links and the floating coach button are gone — the
+  navigation already has them.
+- **German throughout.** Readiness explanations, action suggestions,
+  recommendation rules, workouts, training status, recovery estimates,
+  what-if options and insights were English inside a German UI.
+- New add-on icon and logo (the old ones still said "PulseCoach").
+
+### Streamlined
+
+- The `pacer` run script shrank from 620 to 370 lines: one worker table, one
+  supervision loop, no duplicated loop bodies, no redundant `ALTER TABLE`s
+  (the schema declares those columns); pre-push repairs now run before the
+  push that depends on them.
+- Removed dead API surface: the template `post` and `auth` routers and the
+  `post` table, the unused `baselines` router, mock Garmin OAuth procedures,
+  and a dozen procedures no page called. Navigation is rendered once by the
+  layout instead of by 25 pages. Duplicate sport-icon maps merged.
+- The image is built with Node 22 to match the runtime; the build context
+  no longer ships the 1.3 GB local pnpm store; `scripts/build-local.sh`
+  builds from this repository again instead of a long-gone external path.
+
 ## 1.3.0
 
 - **AI backends consolidated into one OpenAI-compatible client.** OpenRouter,
