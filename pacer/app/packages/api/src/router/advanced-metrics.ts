@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gte, lte } from "@acme/db";
 import { Activity, AdvancedMetric } from "@acme/db/schema";
 import { computeDailyPMCSeries, computeStrainScore } from "@acme/engine";
 
+import { dayInTimezone, localIsoDay, shiftIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 /**
@@ -64,25 +65,19 @@ async function liveComputePMC(
   // Bucket strain by ISO date.
   const byDay = new Map<string, number>();
   for (const a of activities) {
-    const day = a.startedAt.toISOString().split("T")[0]!;
+    const day = dayInTimezone(a.startedAt);
     const s = a.strainScore ?? computeStrainScore(a.trimpScore ?? 0);
     byDay.set(day, (byDay.get(day) ?? 0) + s);
   }
 
   // Build chronological zero-padded array from warmupStart..end inclusive.
-  const start = new Date(warmupStart);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(endISO);
-  end.setHours(0, 0, 0, 0);
-
   const dates: string[] = [];
   const loads: number[] = [];
   for (
-    const cursor = new Date(start);
-    cursor <= end;
-    cursor.setDate(cursor.getDate() + 1)
+    let key = shiftIsoDay(startISO, -42);
+    key <= endISO;
+    key = shiftIsoDay(key, 1)
   ) {
-    const key = cursor.toISOString().split("T")[0]!;
     dates.push(key);
     loads.push(byDay.get(key) ?? 0);
   }
@@ -127,12 +122,8 @@ export const advancedMetricsRouter = {
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const today = new Date().toISOString().split("T")[0]!;
-      const sinceDate = (() => {
-        const d = new Date();
-        d.setDate(d.getDate() - input.days);
-        return d.toISOString().split("T")[0]!;
-      })();
+      const today = localIsoDay();
+      const sinceDate = localIsoDay(input.days);
       const startISO = input.startDate ?? sinceDate;
       const endISO = input.endDate ?? today;
 
@@ -163,7 +154,7 @@ export const advancedMetricsRouter = {
     });
     if (cached) return cached;
 
-    const today = new Date().toISOString().split("T")[0]!;
+    const today = localIsoDay();
     const series = await liveComputePMC(ctx, today, today);
     return series[series.length - 1] ?? null;
   }),

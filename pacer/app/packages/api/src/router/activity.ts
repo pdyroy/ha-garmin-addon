@@ -152,12 +152,6 @@ function parseSamples(payload: unknown): ActivitySample[] | null {
   return samples.length > 1 ? samples : null;
 }
 
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
-
 // Maximum allowed offset between an Activity.startedAt and "now"
 // before we treat the row as garbage and hide it. The 26-hour window:
 //   - tolerates the worst real-world timezone offset (UTC+14)

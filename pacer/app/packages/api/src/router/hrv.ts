@@ -4,13 +4,8 @@ import { z } from "zod/v4";
 import { and, asc, eq, gte } from "@acme/db";
 import { DailyMetric } from "@acme/db/schema";
 
+import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
-
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
 
 export const hrvRouter = {
   /** Full HRV analysis: daily values, rolling averages, baseline, CV% */
@@ -18,7 +13,7 @@ export const hrvRouter = {
     .input(z.object({ days: z.number().min(7).max(365).default(90) }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const since = getDateString(input.days);
+      const since = localIsoDay(input.days);
 
       const metrics = await ctx.db.query.DailyMetric.findMany({
         where: and(

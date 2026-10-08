@@ -32,6 +32,8 @@ import {
   summarizeRuleEffectiveness,
 } from "@acme/engine";
 
+import { localIsoDay } from "./timezone";
+
 const ATTRIBUTED_KINDS = [
   "recommendation",
   "intervention_accept",
@@ -44,12 +46,6 @@ export function isLearningEnabled(): boolean {
   const flag = process.env.LEARNING_ATTRIBUTION_ENABLED;
   if (flag === "false" || flag === "0") return false;
   return true;
-}
-
-function dateNDaysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
 }
 
 interface MaybeRuleTrace {
@@ -82,7 +78,7 @@ export async function recomputeOutcomeAttribution(
 
   const horizonDays = opts?.horizonDays ?? 3;
   const lookbackDays = opts?.lookbackDays ?? 180;
-  const since = dateNDaysAgo(lookbackDays);
+  const since = localIsoDay(lookbackDays);
   // Metrics share the same lower bound as the audits; the queries have no upper
   // bound, so a decision near `today` still resolves once its horizon lands.
 
@@ -134,7 +130,7 @@ export async function recomputeOutcomeAttribution(
     )
     .map((a) => ({
       date: a.date,
-      decisionKind: a.kind as string,
+      decisionKind: a.kind,
       ruleTrace: coerceRuleTrace(a.ruleTrace),
     }));
 

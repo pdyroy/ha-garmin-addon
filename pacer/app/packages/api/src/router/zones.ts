@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 import { and, eq, gte } from "@acme/db";
 import { Activity } from "@acme/db/schema";
 
+import { dayInTimezone } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 interface HrZoneMinutes {
@@ -31,7 +32,7 @@ function getMonthString(date: Date): string {
 }
 
 function getDateString(date: Date): string {
-  return date.toISOString().split("T")[0]!;
+  return dayInTimezone(date);
 }
 
 function zoneValue(obj: Record<string, unknown>, ...keys: string[]): number {
@@ -467,71 +468,5 @@ export const zonesRouter = {
             ) / 10,
         }))
         .sort((a, b) => a.week.localeCompare(b.week));
-    }),
-
-  getPeakPerformances: protectedProcedure
-    .input(
-      z.object({
-        sportType: z.string().default("running"),
-        metric: z.enum(["pace", "distance", "duration", "hr"]),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
-      const activities = await ctx.db.query.Activity.findMany({
-        where: and(
-          eq(Activity.userId, userId),
-          eq(Activity.sportType, input.sportType),
-        ),
-        orderBy: Activity.startedAt,
-      });
-
-      const monthMap = new Map<
-        string,
-        { bestValue: number; activityDate: string }
-      >();
-
-      for (const a of activities) {
-        let value: number | null = null;
-        switch (input.metric) {
-          case "pace":
-            value = a.avgPaceSecPerKm;
-            break;
-          case "distance":
-            value = a.distanceMeters;
-            break;
-          case "duration":
-            value = a.durationMinutes;
-            break;
-          case "hr":
-            value = a.avgHr;
-            break;
-        }
-        if (value == null) continue;
-
-        const month = getMonthString(a.startedAt);
-        const date = getDateString(a.startedAt);
-        const existing = monthMap.get(month);
-
-        // For pace: lower is better (faster). For others: higher is better.
-        const isBetter =
-          !existing ||
-          (input.metric === "pace"
-            ? value < existing.bestValue
-            : value > existing.bestValue);
-
-        if (isBetter) {
-          monthMap.set(month, { bestValue: value, activityDate: date });
-        }
-      }
-
-      return Array.from(monthMap.entries())
-        .map(([month, d]) => ({
-          month,
-          bestValue: Math.round(d.bestValue * 100) / 100,
-          activityDate: d.activityDate,
-        }))
-        .sort((a, b) => a.month.localeCompare(b.month));
     }),
 } satisfies TRPCRouterRecord;

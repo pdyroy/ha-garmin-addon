@@ -108,14 +108,14 @@ export async function getDailySummaryRange(
     `);
     const rows = (
       result as unknown as {
-        rows: Array<{
+        rows: {
           date: string | Date;
           hrv: number | null;
           resting_hr: number | null;
           total_sleep_minutes: number | null;
           stress_score: number | null;
           readiness_score: number | null;
-        }>;
+        }[];
       }
     ).rows;
     return rows.map((r) => ({

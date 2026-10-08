@@ -5,16 +5,14 @@ import type { AppRouter } from "./root";
 /**
  * Inference helpers for input types
  * @example
- * type PostByIdInput = RouterInputs['post']['byId']
- *      ^? { id: number }
+ * type DaysInput = RouterInputs["hrv"]["getAnalysis"]
  */
 type RouterInputs = inferRouterInputs<AppRouter>;
 
 /**
  * Inference helpers for output types
  * @example
- * type AllPostsOutput = RouterOutputs['post']['all']
- *      ^? Post[]
+ * type Readiness = RouterOutputs["readiness"]["getToday"]
  */
 type RouterOutputs = inferRouterOutputs<AppRouter>;
 

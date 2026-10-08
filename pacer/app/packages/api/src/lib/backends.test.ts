@@ -7,9 +7,10 @@ import { chat, isBackendConfigured } from "./backends";
  * URL/key/model plumbing and error mapping without a live network call.
  */
 
-interface FetchMock {
-  (input: string | Request | URL, init?: RequestInit): Promise<Response>;
-}
+type FetchMock = (
+  input: string | Request | URL,
+  init?: RequestInit,
+) => Promise<Response>;
 const fetchMock = vi.fn<FetchMock>();
 beforeEach(() => {
   vi.mocked(fetchMock).mockReset();
@@ -67,7 +68,9 @@ describe("chat", () => {
       RequestInit | undefined,
     ];
     expect(String(url)).toBe("https://requesty.example/v1/chat/completions");
-    expect((init!.headers as Record<string, string>).Authorization).toBe("Bearer rk-test");
+    expect((init!.headers as Record<string, string>).Authorization).toBe(
+      "Bearer rk-test",
+    );
     const body = JSON.parse((init!.body as string) ?? "{}");
     expect(body.model).toBe("some/model");
     expect(body.messages).toEqual([{ role: "user", content: "hi" }]);

@@ -1,8 +1,7 @@
 import type { TRPCRouterRecord } from "@trpc/server";
-import { z } from "zod/v4";
 
-import type { Baselines, DailyMetricInput, ReadinessZone } from "@acme/engine";
-import { and, desc, eq, gte, lte } from "@acme/db";
+import type { DailyMetricInput, ReadinessZone } from "@acme/engine";
+import { and, desc, eq, gte } from "@acme/db";
 import {
   Activity,
   DailyMetric,
@@ -14,11 +13,10 @@ import {
   computeBaselines,
   computeStrainScore,
   computeTargetStrain,
-  computeTRIMP,
-  detectAnomalies,
   getReadinessZone,
 } from "@acme/engine";
 
+import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 import { aggregateDailyLoads } from "./analytics";
 
@@ -142,13 +140,13 @@ export function buildActionSuggestion(
   // the action suggestion fell into the `< 60` branch and told the user to
   // skip their planned session and walk.
   if (resolvedZone === "prime") {
-    return "You're well recovered — today is a good day for a quality session or race effort.";
+    return "Du bist gut erholt — heute passt eine Qualitätseinheit oder ein Wettkampf.";
   }
   if (resolvedZone === "high") {
-    return "High readiness — stick to your planned training and execute the session as written.";
+    return "Hohe Readiness — zieh die geplante Einheit so durch, wie sie geschrieben ist.";
   }
   if (resolvedZone === "moderate") {
-    return "Moderate readiness — keep the planned session but trim volume slightly and stay in Zone 2.";
+    return "Moderate Readiness — die geplante Einheit ja, aber etwas kürzer und in Zone 2.";
   }
 
   // Low / poor zones — the user *should* be advised to back off. Keep the
@@ -158,7 +156,7 @@ export function buildActionSuggestion(
   const recentHrv =
     metric?.hrv ?? recentMetrics.find((r) => r.hrv != null)?.hrv ?? null;
   if (dq.hrv === "missing") {
-    return "Take it easy today — HRV data is unavailable. Consider an easy 30-min walk instead of your planned session.";
+    return "Heute locker — HRV-Daten fehlen. Statt der geplanten Einheit lieber 30 Minuten locker gehen.";
   }
   // Only blame HRV when the engine actually scored it below baseline.
   // `hrvComponentScore < 40` matches the same threshold the engine uses in
@@ -168,18 +166,18 @@ export function buildActionSuggestion(
   // readiness is low because of sleep debt or training load, not HRV).
   const hrvIsLow = hrvComponentScore != null && hrvComponentScore < 40;
   if (hrvIsLow && recentHrv != null) {
-    return `Take it easy today — your HRV of ${recentHrv.toFixed(0)}ms is below baseline. Consider an easy 30-min walk instead of your planned session.`;
+    return `Heute locker — deine HRV liegt mit ${recentHrv.toFixed(0)} ms unter deinem Normalwert. Statt der geplanten Einheit lieber 30 Minuten locker gehen.`;
   }
   if (dq.sleep !== "good" || metric?.sleepDebtMinutes != null) {
     const debt = metric?.sleepDebtMinutes ?? 0;
     if (debt > 0) {
       const h = Math.floor(debt / 60);
       const m = debt % 60;
-      return `Prioritize ${h > 0 ? `${h}h ` : ""}${m}m of sleep tonight to recover accumulated sleep debt.`;
+      return `Plane heute Nacht ${h > 0 ? `${h} h ` : ""}${m} min zusätzlichen Schlaf ein, um das Schlafdefizit abzubauen.`;
     }
-    return "Prioritize extra sleep tonight to support recovery.";
+    return "Gönn dir heute Nacht extra Schlaf — das unterstützt die Erholung.";
   }
-  return "Your recent training load is high. Today's session should be low-intensity (Zone 1-2 only) or complete rest.";
+  return "Deine Trainingslast ist zuletzt hoch. Heute nur locker (Zone 1–2) oder komplett ruhen.";
 }
 
 // Convert a DB row to engine input
@@ -217,20 +215,17 @@ function toMetricInput(row: typeof DailyMetric.$inferSelect): DailyMetricInput {
   };
 }
 
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
-
-// Legacy debug-style explanations look like:
+// Machine-style explanations written by metrics-compute.py look like:
 //   "Buchheit composite: 67/100 (hrv=74, sleep=52, load=36, ...)"
-// Detect them so we can replace with a clean message at read-time.
+//   "Garmin Training Readiness: 72/100 (high)"
+// They are for the HA sensor, not the athlete; replace them with the zone
+// sentence at read time.
 function isLegacyDebugExplanation(text: string): boolean {
   if (!text) return false;
   const t = text.toLowerCase();
   return (
     t.includes("composite:") ||
+    /\d+\/100/.test(t) ||
     /hrv=\d/.test(t) ||
     /(load|stress|rhr|spo2|rr)=\d/.test(t)
   );
@@ -239,24 +234,24 @@ function isLegacyDebugExplanation(text: string): boolean {
 function defaultZoneExplanation(zone: string | null): string {
   switch (zone) {
     case "prime":
-      return "Prime readiness — great day for intensity.";
+      return "Optimale Readiness — guter Tag für Intensität.";
     case "high":
-      return "High readiness — normal training day.";
+      return "Hohe Readiness — normaler Trainingstag.";
     case "moderate":
-      return "Moderate readiness — stick to planned training but listen to your body.";
+      return "Moderate Readiness — wie geplant trainieren, aber auf den Körper hören.";
     case "low":
-      return "Low readiness — take it easy today.";
+      return "Niedrige Readiness — heute locker bleiben.";
     case "poor":
-      return "Poor readiness — rest or light recovery only.";
+      return "Schwache Readiness — nur Ruhe oder leichte Erholung.";
     default:
-      return "Metrics are close to your baseline — normal training day.";
+      return "Deine Werte liegen nah an deinem Normalwert — normaler Trainingstag.";
   }
 }
 
 export const readinessRouter = {
   getToday: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const today = getDateString(0);
+    const today = localIsoDay(0);
 
     // Always fetch today's metric for confidence/quality computation
     const todayDbMetric = await ctx.db.query.DailyMetric.findFirst({
@@ -268,7 +263,7 @@ export const readinessRouter = {
     const recentMetricsForDQ = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(8)),
+        gte(DailyMetric.date, localIsoDay(8)),
       ),
       orderBy: desc(DailyMetric.date),
     });
@@ -304,7 +299,7 @@ export const readinessRouter = {
     if (existing) {
       const existingZone =
         existing.zone === getReadinessZone(existing.score)
-          ? (existing.zone as ReadinessZone)
+          ? existing.zone
           : getReadinessZone(existing.score);
       // Cached rows can have `hrvComponent` null while the score is still
       // present in the `factors` JSONB (Garmin-native rows from v0.16.18 /
@@ -361,7 +356,7 @@ export const readinessRouter = {
     const recentMetrics = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(30)),
+        gte(DailyMetric.date, localIsoDay(30)),
       ),
       orderBy: desc(DailyMetric.date),
       limit: 30,
@@ -446,72 +441,5 @@ export const readinessRouter = {
       doNotOverinterpret,
       targetStrain,
     };
-  }),
-
-  getHistory: protectedProcedure
-    .input(z.object({ days: z.number().min(1).max(90).default(28) }))
-    .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-      const rows = await ctx.db.query.ReadinessScore.findMany({
-        where: and(
-          eq(ReadinessScore.userId, userId),
-          gte(ReadinessScore.date, getDateString(input.days)),
-        ),
-        orderBy: desc(ReadinessScore.date),
-      });
-
-      // Attach basic confidence per row based on whether key metrics exist
-      return rows.map((row) => {
-        const hasHrv = row.hrvComponent != null;
-        const hasSleep = row.sleepQuantityComponent != null;
-        const hasLoad = row.trainingLoadComponent != null;
-        let confidence = 1.0;
-        if (!hasHrv) confidence -= 0.15;
-        if (!hasSleep) confidence -= 0.1;
-        if (!hasLoad) confidence -= 0.1;
-        return { ...row, confidence: Math.max(confidence, 0.3) };
-      });
-    }),
-
-  getComponents: protectedProcedure
-    .input(z.object({ date: z.string() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.query.ReadinessScore.findFirst({
-        where: and(
-          eq(ReadinessScore.userId, ctx.session.user.id),
-          eq(ReadinessScore.date, input.date),
-        ),
-      });
-    }),
-
-  getAnomalies: protectedProcedure.query(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-
-    const recentMetrics = await ctx.db.query.DailyMetric.findMany({
-      where: and(
-        eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(7)),
-      ),
-      orderBy: desc(DailyMetric.date),
-    });
-
-    const profile = await ctx.db.query.Profile.findFirst({
-      where: eq(Profile.userId, userId),
-    });
-
-    const metricInputs = recentMetrics.map(toMetricInput);
-    const baselines = computeBaselines(metricInputs, profile?.sex ?? null);
-
-    const recentActivities = await ctx.db.query.Activity.findMany({
-      where: and(
-        eq(Activity.userId, userId),
-        gte(Activity.startedAt, new Date(Date.now() - 7 * 86400000)),
-      ),
-      orderBy: desc(Activity.startedAt),
-    });
-
-    const strainScores = recentActivities.map((a) => a.strainScore ?? 0);
-
-    return detectAnomalies(metricInputs, baselines, strainScores);
   }),
 } satisfies TRPCRouterRecord;

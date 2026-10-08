@@ -1,51 +1,31 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { and, desc, eq, gte } from "@acme/db";
+import { and, desc, eq, gte, max } from "@acme/db";
 import { DailyMetric } from "@acme/db/schema";
-import {
-  handleCallback as garminHandleCallback,
-  initiateOAuth,
-} from "@acme/garmin";
 
+import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 export const garminRouter = {
-  getConnectionStatus: protectedProcedure.query(async ({ ctx }) => {
-    // TODO: Look up stored Garmin tokens for this user in the DB
-    // For now return a mock connected status
+  /**
+   * How fresh the synced data is: when the newest daily row was written and
+   * which calendar day it covers. Drives the sync indicator in the app shell.
+   */
+  getSyncState: protectedProcedure.query(async ({ ctx }) => {
+    const [row] = await ctx.db
+      .select({
+        syncedAt: max(DailyMetric.syncedAt),
+        latestDate: max(DailyMetric.date),
+      })
+      .from(DailyMetric)
+      .where(eq(DailyMetric.userId, ctx.session.user.id));
     return {
-      connected: true,
-      garminUserId: "garmin-user-mock-001",
-      lastSyncedAt: new Date().toISOString(),
+      syncedAt: row?.syncedAt ?? null,
+      latestDate: row?.latestDate ?? null,
+      today: localIsoDay(),
     };
   }),
-
-  initiateOAuth: protectedProcedure.mutation(async () => {
-    const { authUrl, oauthTokenSecret } = initiateOAuth();
-    // TODO: Store oauthTokenSecret in session/DB keyed to the user
-    return { authUrl };
-  }),
-
-  handleCallback: protectedProcedure
-    .input(
-      z.object({
-        oauthToken: z.string(),
-        oauthVerifier: z.string(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const tokens = garminHandleCallback(
-        input.oauthToken,
-        input.oauthVerifier,
-      );
-      // TODO: Store tokens.accessToken and tokens.refreshToken in the DB
-      //       associated with ctx.session.user.id and tokens.garminUserId
-      return {
-        success: true,
-        garminUserId: tokens.garminUserId,
-      };
-    }),
 
   getTrainingSummary: protectedProcedure
     .input(z.object({ days: z.number().min(1).max(30).default(14) }).optional())
@@ -53,11 +33,8 @@ export const garminRouter = {
       const userId = ctx.session.user.id;
       const days = input?.days ?? 14;
 
-      // Use an exclusive lower bound so a `days=N` window returns N calendar
-      // days, not N+1. `gte` against `since + 1` is equivalent to `gt(since)`.
-      const since = new Date();
-      since.setUTCDate(since.getUTCDate() - days + 1);
-      const sinceStr = since.toISOString().split("T")[0]!;
+      // A `days=N` window is today plus the N-1 days before it.
+      const sinceStr = localIsoDay(days - 1);
 
       const rows = await ctx.db
         .select({

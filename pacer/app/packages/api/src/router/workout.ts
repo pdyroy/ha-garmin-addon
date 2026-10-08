@@ -10,7 +10,6 @@ import {
   DailyWorkout,
   Profile,
   ReadinessScore,
-  WeeklyPlan,
 } from "@acme/db/schema";
 import {
   adjustDifficulty,
@@ -18,13 +17,8 @@ import {
   generateDailyWorkout,
 } from "@acme/engine";
 
+import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
-
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
 
 function getDayOfWeek(): number {
   // 0 = Monday ... 6 = Sunday
@@ -35,7 +29,7 @@ function getDayOfWeek(): number {
 export const workoutRouter = {
   getToday: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const today = getDateString(0);
+    const today = localIsoDay(0);
 
     // Get current readiness first — needed to detect stale cache
     const [existing, profile, readiness] = await Promise.all([
@@ -154,19 +148,6 @@ export const workoutRouter = {
     return saved;
   }),
 
-  getWeekPlan: protectedProcedure.query(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    const weekStart = getDateString(getDayOfWeek()); // Monday
-
-    return ctx.db.query.DailyWorkout.findMany({
-      where: and(
-        eq(DailyWorkout.userId, userId),
-        gte(DailyWorkout.date, weekStart),
-      ),
-      orderBy: DailyWorkout.date,
-    });
-  }),
-
   getDetail: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -186,7 +167,7 @@ export const workoutRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const today = getDateString(0);
+      const today = localIsoDay(0);
 
       const existing = await ctx.db.query.DailyWorkout.findFirst({
         where: and(
@@ -201,7 +182,7 @@ export const workoutRouter = {
         where: eq(Profile.userId, userId),
       });
 
-      const sport = (profile?.primarySports)!?.[0] ?? "running";
+      const sport = profile?.primarySports?.[0] ?? "running";
 
       const currentRecommendation = {
         sportType: existing.sportType,

@@ -25,7 +25,9 @@ const CONTEXT = [
 
 describe("extractNumericClaims", () => {
   it("extracts unit-bearing claims with their unit", () => {
-    const claims = extractNumericClaims("Du bist in den top 30% deiner Altersgruppe");
+    const claims = extractNumericClaims(
+      "Du bist in den top 30% deiner Altersgruppe",
+    );
     const pct = claims.find((c) => c.unit === "%");
     expect(pct?.value).toBe(30);
   });

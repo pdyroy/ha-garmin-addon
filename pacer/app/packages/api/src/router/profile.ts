@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { eq } from "@acme/db";
 import { CreateProfileSchema, Profile } from "@acme/db/schema";
 
+import { resolveTimezone } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 export function supportedTimezones(): string[] {
@@ -31,7 +32,11 @@ export const profileRouter = {
     const profile = await ctx.db.query.Profile.findFirst({
       where: eq(Profile.userId, ctx.session.user.id),
     });
-    return profile ?? null;
+    // Hand the UI the zone the workers bucket days by, not the column's
+    // "UTC" default — see resolveTimezone.
+    return profile
+      ? { ...profile, timezone: resolveTimezone(profile.timezone) }
+      : null;
   }),
 
   upsert: protectedProcedure
@@ -54,43 +59,6 @@ export const profileRouter = {
         .values({ ...input, userId: ctx.session.user.id })
         .returning();
       return created;
-    }),
-
-  updateSportsAndGoals: protectedProcedure
-    .input(
-      z.object({
-        primarySports: z.array(z.string()),
-        goals: z.array(
-          z.object({
-            sport: z.string(),
-            goalType: z.string(),
-            target: z.string().optional(),
-          }),
-        ),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await ctx.db
-        .update(Profile)
-        .set({
-          primarySports: input.primarySports,
-          goals: input.goals,
-        })
-        .where(eq(Profile.userId, ctx.session.user.id));
-    }),
-
-  updateAvailability: protectedProcedure
-    .input(
-      z.object({
-        weeklyDays: z.array(z.string()),
-        minutesPerDay: z.number().min(15).max(180),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await ctx.db
-        .update(Profile)
-        .set(input)
-        .where(eq(Profile.userId, ctx.session.user.id));
     }),
 
   updateTimezone: protectedProcedure
@@ -165,9 +133,11 @@ export const profileRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Upsert: a plain UPDATE silently saved nothing for a user who had no
+      // profile row yet (fresh install, onboarding skipped).
       await ctx.db
-        .update(Profile)
-        .set(input)
-        .where(eq(Profile.userId, ctx.session.user.id));
+        .insert(Profile)
+        .values({ ...input, userId: ctx.session.user.id })
+        .onConflictDoUpdate({ target: Profile.userId, set: input });
     }),
 } satisfies TRPCRouterRecord;

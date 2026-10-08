@@ -5,16 +5,14 @@ import { and, asc, desc, eq, gte, lte } from "@acme/db";
 import { Activity, DailyMetric, Profile } from "@acme/db/schema";
 import { computeEnergyBank } from "@acme/engine";
 
+import { localIsoDay, resolveTimezone } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
-
 type DailyMetricRow = typeof DailyMetric.$inferSelect;
-type TrendPoint = { date: string; value: number };
+export interface TrendPoint {
+  date: string;
+  value: number;
+}
 type MetricStatus =
   | "normal"
   | "low"
@@ -56,7 +54,7 @@ function buildTrend(
   getValue: (metric: DailyMetricRow) => number | null | undefined,
 ) {
   const allData = metrics
-    .map((m) => ({ date: m.date as string, value: getValue(m) }))
+    .map((m) => ({ date: m.date, value: getValue(m) }))
     .filter((m): m is TrendPoint => m.value !== null && m.value !== undefined);
   const displayData = allData.filter((m) => m.date >= displaySince);
   const baselineWindow = allData.slice(-30);
@@ -109,8 +107,8 @@ export const vitalsRouter = {
     .input(z.object({ days: z.number().min(7).max(365).default(30) }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const displaySince = getDateString(input.days);
-      const since = getDateString(Math.max(input.days, 30));
+      const displaySince = localIsoDay(input.days);
+      const since = localIsoDay(Math.max(input.days, 30));
 
       const metrics = await ctx.db.query.DailyMetric.findMany({
         where: and(
@@ -299,7 +297,7 @@ export const vitalsRouter = {
           bodyBattery: series,
           stress: metric.stressIntraday,
           activities: activityInputs,
-          timezone: profile?.timezone ?? "UTC",
+          timezone: resolveTimezone(profile?.timezone),
           sleepStartTime: metric.sleepStartTime,
           sleepEndTime: metric.sleepEndTime,
         }),

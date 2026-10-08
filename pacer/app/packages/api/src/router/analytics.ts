@@ -1,18 +1,13 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
-import type {
-  DailyMetricInput,
-  HrvRhrDailyPoint,
-  RaceEffortInput,
-} from "@acme/engine";
-import { and, asc, desc, eq, gte, lte } from "@acme/db";
+import type { DailyMetricInput, HrvRhrDailyPoint } from "@acme/engine";
+import { and, asc, desc, eq, gte } from "@acme/db";
 import {
   Activity,
   DailyMetric,
   Profile,
   ReadinessScore,
-  TrainingStatus,
   VO2maxEstimate,
 } from "@acme/db/schema";
 import {
@@ -43,15 +38,15 @@ import {
   simulateWhatIf,
 } from "@acme/engine";
 
-import { dayInTimezone, shiftIsoDay, todayInTimezone } from "../lib/timezone";
+import {
+  dayInTimezone,
+  localIsoDay,
+  resolveTimezone,
+  shiftIsoDay,
+  todayInTimezone,
+} from "../lib/timezone";
 import { pickBestVO2maxEstimate, vo2SourcePriority } from "../lib/vo2max";
 import { protectedProcedure } from "../trpc";
-
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
 
 /**
  * Aggregate per-activity strain scores into a per-day chronological series.
@@ -165,7 +160,7 @@ export const analyticsRouter = {
       acwrEwma: acwrEwma.ratio,
       loadFocus,
       rampRate: loadMetrics.rampRate,
-      timezone: profile?.timezone ?? "UTC",
+      timezone: resolveTimezone(profile?.timezone),
       computedAt: new Date().toISOString(),
     };
   }),
@@ -246,7 +241,7 @@ export const analyticsRouter = {
         scenarios,
         raceWindow,
         vo2maxForecast,
-        timezone: profile?.timezone ?? "UTC",
+        timezone: resolveTimezone(profile?.timezone),
         computedAt: new Date().toISOString(),
       };
     }),
@@ -287,7 +282,7 @@ export const analyticsRouter = {
     return {
       hasData: dailyLoadsRecent.some((v) => v > 0),
       outcomes,
-      timezone: profile?.timezone ?? "UTC",
+      timezone: resolveTimezone(profile?.timezone),
       computedAt: new Date().toISOString(),
     };
   }),
@@ -306,7 +301,7 @@ export const analyticsRouter = {
       ctx.db.query.VO2maxEstimate.findMany({
         where: and(
           eq(VO2maxEstimate.userId, userId),
-          gte(VO2maxEstimate.date, getDateString(28)),
+          gte(VO2maxEstimate.date, localIsoDay(28)),
         ),
         orderBy: desc(VO2maxEstimate.date),
       }),
@@ -370,7 +365,7 @@ export const analyticsRouter = {
       const allEstimates = await ctx.db.query.VO2maxEstimate.findMany({
         where: and(
           eq(VO2maxEstimate.userId, userId),
-          gte(VO2maxEstimate.date, getDateString(input.days)),
+          gte(VO2maxEstimate.date, localIsoDay(input.days)),
         ),
         orderBy: [desc(VO2maxEstimate.date)],
       });
@@ -472,7 +467,7 @@ export const analyticsRouter = {
     const recentEstimates = await ctx.db.query.VO2maxEstimate.findMany({
       where: and(
         eq(VO2maxEstimate.userId, userId),
-        gte(VO2maxEstimate.date, getDateString(90)),
+        gte(VO2maxEstimate.date, localIsoDay(90)),
       ),
       orderBy: desc(VO2maxEstimate.date),
     });
@@ -512,7 +507,7 @@ export const analyticsRouter = {
       const userId = ctx.session.user.id;
       const daysMap = { "30d": 30, "90d": 90, "180d": 180 } as const;
       const days = daysMap[input.period];
-      const startDate = getDateString(days);
+      const startDate = localIsoDay(days);
 
       const metrics = await ctx.db.query.DailyMetric.findMany({
         where: and(
@@ -551,7 +546,7 @@ export const analyticsRouter = {
         ) {
           continue;
         }
-        const date = a.startedAt.toISOString().split("T")[0]!;
+        const date = dayInTimezone(a.startedAt);
         const strain = a.strainScore ?? computeStrainScore(a.trimpScore ?? 0);
         const existing = strainMap.get(date) ?? 0;
         strainMap.set(date, Math.max(existing, strain));
@@ -615,7 +610,7 @@ export const analyticsRouter = {
 
   getRecoveryTime: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const today = getDateString(0);
+    const today = localIsoDay(0);
 
     const readiness = await ctx.db.query.ReadinessScore.findFirst({
       where: and(
@@ -636,7 +631,7 @@ export const analyticsRouter = {
     const recentMetrics = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(7)),
+        gte(DailyMetric.date, localIsoDay(7)),
       ),
       orderBy: desc(DailyMetric.date),
       limit: 7,
@@ -674,12 +669,12 @@ export const analyticsRouter = {
     const nights = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(90)),
+        gte(DailyMetric.date, localIsoDay(90)),
       ),
       orderBy: asc(DailyMetric.date),
     });
 
-    const series = computeNightSignalSeries(nights as DailyMetricInput[]);
+    const series = computeNightSignalSeries(nights);
 
     return {
       series,
@@ -696,12 +691,12 @@ export const analyticsRouter = {
     const metrics = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(75)),
+        gte(DailyMetric.date, localIsoDay(75)),
       ),
       orderBy: desc(DailyMetric.date),
     });
 
-    const asOfDate = metrics[0]?.date ?? getDateString(0);
+    const asOfDate = metrics[0]?.date ?? localIsoDay(0);
     const history: HrvRhrDailyPoint[] = metrics.map((m) => ({
       date: m.date,
       hrv: m.hrv,
@@ -721,7 +716,7 @@ export const analyticsRouter = {
     const metrics = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(60)),
+        gte(DailyMetric.date, localIsoDay(60)),
       ),
       orderBy: desc(DailyMetric.date),
     });

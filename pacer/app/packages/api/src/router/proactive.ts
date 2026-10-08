@@ -19,15 +19,15 @@ import {
   checkTsbOverreaching,
   isHrvSuppressed,
 } from "../lib/insight-rules";
+import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
-function dateNDaysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().split("T")[0]!;
+/** Compute mean of non-null numbers. Returns null if empty. */
+/** German decimal comma. */
+function de(n: number, digits: number): string {
+  return n.toFixed(digits).replace(".", ",");
 }
 
-/** Compute mean of non-null numbers. Returns null if empty. */
 function mean(values: (number | null | undefined)[]): number | null {
   const nums = values.filter((v): v is number => v != null);
   if (nums.length === 0) return null;
@@ -37,7 +37,7 @@ function mean(values: (number | null | undefined)[]): number | null {
 export const proactiveRouter = {
   generateInsights: protectedProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const today = new Date().toISOString().split("T")[0]!;
+    const today = localIsoDay();
     const insights: (typeof AiInsight.$inferInsert)[] = [];
 
     // Parallel data fetch
@@ -51,7 +51,7 @@ export const proactiveRouter = {
       ctx.db.query.DailyMetric.findMany({
         where: and(
           eq(DailyMetric.userId, userId),
-          gte(DailyMetric.date, dateNDaysAgo(14)),
+          gte(DailyMetric.date, localIsoDay(14)),
         ),
         orderBy: desc(DailyMetric.date),
         limit: 14,
@@ -66,7 +66,7 @@ export const proactiveRouter = {
       ctx.db.query.Intervention.findMany({
         where: and(
           eq(Intervention.userId, userId),
-          gte(Intervention.date, dateNDaysAgo(30)),
+          gte(Intervention.date, localIsoDay(30)),
         ),
         orderBy: desc(Intervention.date),
         limit: 10,
@@ -92,8 +92,8 @@ export const proactiveRouter = {
           date: today,
           insightType: "injury_risk",
           severity: "critical",
-          title: `⚠️ High Injury Risk — ACWR ${acwr.toFixed(2)}`,
-          body: `Your Acute:Chronic Workload Ratio is ${acwr.toFixed(2)}, which exceeds the 1.5 threshold associated with significantly elevated injury risk (Hulin et al. 2016). Your recent training load has spiked well above your chronic fitness base. Consider 2-3 days of reduced volume before resuming hard efforts.`,
+          title: `Hohes Verletzungsrisiko — ACWR ${de(acwr, 2)}`,
+          body: `Dein Verhältnis aus akuter zu chronischer Last (ACWR) liegt bei ${de(acwr, 2)} und damit über der Schwelle von 1,5, ab der das Verletzungsrisiko deutlich steigt (Hulin et al. 2016). Die letzte Belastung liegt weit über deiner Grundlage. Vor der nächsten harten Einheit 2–3 Tage mit weniger Umfang einplanen.`,
           metrics: {
             acwr,
             ctl: latestAdvanced.ctl ?? 0,
@@ -101,7 +101,7 @@ export const proactiveRouter = {
           },
           confidence: acwrResult.confidence,
           actionSuggestion:
-            "Reduce training load by 30-40% for 2-3 days. Prioritize sleep and nutrition for recovery.",
+            "Die Last für 2–3 Tage um 30–40 % senken. Schlaf und Ernährung haben Vorrang.",
           generatedBy: "rules",
         });
       } else if (acwrResult.triggered && acwrResult.severity === "MEDIUM") {
@@ -110,12 +110,12 @@ export const proactiveRouter = {
           date: today,
           insightType: "injury_risk",
           severity: "warn",
-          title: `🟡 Elevated ACWR — ${acwr.toFixed(2)} (Caution Zone)`,
-          body: `ACWR of ${acwr.toFixed(2)} is in the caution zone (1.3-1.5). Acute load is outpacing chronic fitness. Monitor closely and avoid back-to-back hard sessions.`,
+          title: `Erhöhter ACWR — ${de(acwr, 2)}`,
+          body: `Ein ACWR von ${de(acwr, 2)} liegt im Vorsichtsbereich (1,3–1,5): Die akute Last wächst schneller als deine Grundlage. Genau beobachten und keine harten Einheiten direkt hintereinander.`,
           metrics: { acwr },
           confidence: acwrResult.confidence,
           actionSuggestion:
-            "Keep next 2 sessions at moderate intensity. Monitor HRV daily.",
+            "Die nächsten zwei Einheiten moderat halten und die HRV täglich prüfen.",
           generatedBy: "rules",
         });
       } else if (acwr < 0.8 && (latestAdvanced.ctl ?? 0) > 20) {
@@ -133,8 +133,8 @@ export const proactiveRouter = {
             date: today,
             insightType: "positive_trend",
             severity: "info",
-            title: `📈 Training Load Below Base — But Recovery First`,
-            body: `ACWR of ${acwr.toFixed(2)} suggests room to increase volume, but today's HRV indicates incomplete recovery. Wait for HRV to return to baseline before adding load.`,
+            title: `Last unter der Grundlage — aber erst erholen`,
+            body: `Ein ACWR von ${de(acwr, 2)} ließe mehr Umfang zu, die heutige HRV zeigt aber unvollständige Erholung. Erst steigern, wenn die HRV wieder im Normalbereich ist.`,
             metrics: {
               acwr,
               ctl: latestAdvanced.ctl ?? 0,
@@ -143,7 +143,7 @@ export const proactiveRouter = {
             },
             confidence: 0.65,
             actionSuggestion:
-              "Prioritize recovery today. Reassess in 1-2 days when HRV normalizes.",
+              "Heute Erholung vorziehen und in 1–2 Tagen neu bewerten.",
             generatedBy: "rules",
           });
         } else {
@@ -152,12 +152,12 @@ export const proactiveRouter = {
             date: today,
             insightType: "positive_trend",
             severity: "info",
-            title: `📈 Training Load Below Chronic Base — Good Time to Build`,
-            body: `ACWR of ${acwr.toFixed(2)} indicates you are under-training relative to your fitness base (CTL ${latestAdvanced.ctl?.toFixed(1)}). This is a good window to safely increase training volume.`,
+            title: `Last unter der Grundlage — guter Moment zum Aufbauen`,
+            body: `Ein ACWR von ${de(acwr, 2)} heißt: Du trainierst gerade weniger, als deine Grundlage (CTL ${de(latestAdvanced.ctl ?? 0, 1)}) hergibt. Ein gutes Fenster, um den Umfang sicher zu erhöhen.`,
             metrics: { acwr, ctl: latestAdvanced.ctl ?? 0 },
             confidence: 0.7,
             actionSuggestion:
-              "Consider adding one additional moderate session this week.",
+              "Diese Woche eine zusätzliche moderate Einheit einplanen.",
             generatedBy: "rules",
           });
         }
@@ -173,8 +173,8 @@ export const proactiveRouter = {
           date: today,
           insightType: "overreaching",
           severity: "warn",
-          title: `😴 Overreaching Detected — Form ${latestAdvanced.tsb.toFixed(1)}`,
-          body: `Training Stress Balance (Form) of ${latestAdvanced.tsb.toFixed(1)} is below -20, indicating accumulated fatigue exceeding fitness gains. This is the overreaching zone. Performance likely declining.`,
+          title: `Überlastung — Form ${de(latestAdvanced.tsb, 1)}`,
+          body: `Eine Form (TSB) von ${de(latestAdvanced.tsb, 1)} liegt unter −20: Die angesammelte Ermüdung übersteigt den Fitnessgewinn. Das ist der Überlastungsbereich, die Leistung sinkt wahrscheinlich.`,
           metrics: {
             tsb: latestAdvanced.tsb,
             ctl: latestAdvanced.ctl ?? 0,
@@ -182,7 +182,7 @@ export const proactiveRouter = {
           },
           confidence: tsbResult.confidence,
           actionSuggestion:
-            "Schedule 3-5 day recovery block. Reduce intensity and volume significantly.",
+            "Einen Erholungsblock von 3–5 Tagen einplanen, Intensität und Umfang deutlich senken.",
           generatedBy: "rules",
         });
       }
@@ -203,8 +203,8 @@ export const proactiveRouter = {
           date: today,
           insightType: "recovery_needed",
           severity: "warn",
-          title: `💓 HRV Significantly Below Baseline`,
-          body: `Today's HRV of ${today_metric.hrv.toFixed(0)}ms is ${Math.abs(zScore).toFixed(1)} standard deviations below your 90-day baseline of ${hrvBaseline.baselineValue.toFixed(0)}ms. This indicates incomplete recovery or accumulated stress.`,
+          title: `HRV deutlich unter dem Normalwert`,
+          body: `Deine heutige HRV von ${today_metric.hrv.toFixed(0)} ms liegt ${de(Math.abs(zScore), 1)} Standardabweichungen unter deinem 90-Tage-Normalwert von ${hrvBaseline.baselineValue.toFixed(0)} ms — ein Zeichen für unvollständige Erholung oder angesammelten Stress.`,
           metrics: {
             hrv: today_metric.hrv,
             baseline: hrvBaseline.baselineValue,
@@ -212,7 +212,7 @@ export const proactiveRouter = {
           },
           confidence: 0.8,
           actionSuggestion:
-            "Opt for recovery training today. Check sleep quality, stress, and nutrition.",
+            "Heute Regenerationstraining. Schlaf, Stress und Ernährung prüfen.",
           generatedBy: "rules",
         });
       }
@@ -231,12 +231,12 @@ export const proactiveRouter = {
         date: today,
         insightType: "sleep_debt",
         severity: "warn",
-        title: `💤 Persistent Sleep Debt — ${Math.floor(maxDebt / 60)}h ${maxDebt % 60}m`,
-        body: `Sleep debt has accumulated over the past 3 days. Chronic sleep restriction impairs muscle glycogen replenishment, HGH release, and cognitive performance even when subjective fatigue is low (Halson 2014).`,
+        title: `Anhaltendes Schlafdefizit — ${Math.floor(maxDebt / 60)} h ${maxDebt % 60} min`,
+        body: `In den letzten drei Tagen hat sich ein Schlafdefizit aufgebaut. Chronisch zu wenig Schlaf bremst Glykogenauffüllung, Wachstumshormon-Ausschüttung und kognitive Leistung — auch wenn du dich nicht müde fühlst (Halson 2014).`,
         metrics: { sleepDebtMinutes: maxDebt },
         confidence: 0.85,
         actionSuggestion:
-          "Prioritize 8-9 hours tonight. Avoid training before adequate sleep recovery.",
+          "Heute Nacht 8–9 Stunden einplanen und erst nach ausreichend Schlaf wieder hart trainieren.",
         generatedBy: "rules",
       });
     }
@@ -251,12 +251,12 @@ export const proactiveRouter = {
         date: today,
         insightType: "load_spike",
         severity: "warn",
-        title: `📊 High Training Ramp Rate — ${latestAdvanced.rampRate.toFixed(1)}%`,
-        body: `Weekly training load change of ${latestAdvanced.rampRate.toFixed(1)}% exceeds the 10% guideline. Rapid load increases are associated with elevated injury risk independent of absolute ACWR.`,
+        title: `Steiler Lastaufbau — ${de(latestAdvanced.rampRate, 1)} CTL-Punkte/Woche`,
+        body: `Deine Fitness (CTL) ändert sich um ${de(latestAdvanced.rampRate, 1)} Punkte pro Woche — mehr als 10. Ein so schneller Lastaufbau erhöht das Verletzungsrisiko unabhängig vom ACWR (Richtwert nach Coggan: 5–8 Punkte pro Woche).`,
         metrics: { rampRate: latestAdvanced.rampRate },
         confidence: 0.75,
         actionSuggestion:
-          "Cap next week's load increase at 5-8% over current week.",
+          "Den Aufbau nächste Woche auf 5–8 CTL-Punkte begrenzen.",
         generatedBy: "rules",
       });
     }
@@ -276,14 +276,14 @@ export const proactiveRouter = {
         date: today,
         insightType: "correlation_found",
         severity: "info",
-        title: `✅ Effective Recovery Patterns Identified`,
-        body: `Based on your intervention logs, ${types} has been rated highly effective (${effectiveInterventions.length} entries, avg ${(effectiveInterventions.reduce((s, i) => s + (i.effectivenessRating ?? 0), 0) / effectiveInterventions.length).toFixed(1)}/5). Consider prioritizing these when recovery is needed.`,
+        title: `Wirksame Erholungsmaßnahmen erkannt`,
+        body: `Laut deinen Maßnahmen-Einträgen hat ${types} sehr gut gewirkt (${effectiveInterventions.length} Einträge, im Schnitt ${de(effectiveInterventions.reduce((s, i) => s + (i.effectivenessRating ?? 0), 0) / effectiveInterventions.length, 1)}/5). Wenn Erholung gefragt ist, diese zuerst einsetzen.`,
         metrics: {
           count: effectiveInterventions.length,
           patternTag: patternResult.tag ?? "",
         },
         confidence: 0.7,
-        actionSuggestion: `Incorporate ${effectiveInterventions[0]?.type ?? "your top-rated recovery methods"} proactively, not just reactively.`,
+        actionSuggestion: `${effectiveInterventions[0]?.type ?? "Deine bestbewerteten Maßnahmen"} vorbeugend einsetzen, nicht erst bei Bedarf.`,
         generatedBy: "rules",
       });
     }
@@ -302,12 +302,12 @@ export const proactiveRouter = {
             date: today,
             insightType: "spo2_alert",
             severity: "critical",
-            title: `🫁 SpO2 Critically Low — ${latest}%`,
-            body: `Today's blood oxygen of ${latest}% is below the clinical concern threshold (92%). Baseline: ${baseline.toFixed(1)}%. Consider consulting a healthcare provider if this persists.`,
+            title: `SpO2 kritisch niedrig — ${latest} %`,
+            body: `Deine Sauerstoffsättigung von ${latest} % liegt heute unter der klinischen Warnschwelle (92 %). Normalwert: ${de(baseline, 1)} %. Hält das an, ärztlichen Rat einholen.`,
             metrics: { spo2: latest, baseline },
             confidence: 0.9,
             actionSuggestion:
-              "Monitor SpO2 closely. Avoid intense exercise. Consult a physician if symptoms present.",
+              "SpO2 genau beobachten, kein intensives Training. Bei Symptomen ärztlich abklären.",
             generatedBy: "rules",
           });
         } else if (latest < 95 && latest < baseline - 1.5) {
@@ -316,12 +316,11 @@ export const proactiveRouter = {
             date: today,
             insightType: "spo2_alert",
             severity: "warn",
-            title: `🫁 SpO2 Below Baseline — ${latest}%`,
-            body: `Blood oxygen of ${latest}% is below your 14-day average of ${baseline.toFixed(1)}%. This can indicate illness onset, altitude effects, or recovery stress.`,
+            title: `SpO2 unter dem Normalwert — ${latest} %`,
+            body: `Eine Sauerstoffsättigung von ${latest} % liegt unter deinem 14-Tage-Schnitt von ${de(baseline, 1)} %. Das kann auf einen beginnenden Infekt, Höhe oder Erholungsstress hindeuten.`,
             metrics: { spo2: latest, baseline },
             confidence: 0.75,
-            actionSuggestion:
-              "Take it easy today. Monitor for respiratory symptoms.",
+            actionSuggestion: "Heute locker und auf Atemwegssymptome achten.",
             generatedBy: "rules",
           });
         }
@@ -341,12 +340,12 @@ export const proactiveRouter = {
           date: today,
           insightType: "rr_alert",
           severity: latest > baseline + 4 ? "warn" : "info",
-          title: `💨 Elevated Respiration Rate — ${latest.toFixed(1)} brpm`,
-          body: `Your respiration rate of ${latest.toFixed(1)} breaths/min is above your baseline of ${baseline.toFixed(1)}. Elevated RR often precedes illness or signals incomplete recovery (Buchheit 2014).`,
+          title: `Erhöhte Atemfrequenz — ${de(latest, 1)}/min`,
+          body: `Deine Atemfrequenz von ${de(latest, 1)} Atemzügen pro Minute liegt über deinem Normalwert von ${de(baseline, 1)}. Das geht oft einem Infekt voraus oder zeigt unvollständige Erholung (Buchheit 2014).`,
           metrics: { rr: latest, baseline },
           confidence: 0.7,
           actionSuggestion:
-            "Monitor for illness symptoms. Prioritize recovery if feeling run down.",
+            "Auf Krankheitszeichen achten und bei Abgeschlagenheit die Erholung vorziehen.",
           generatedBy: "rules",
         });
       }
@@ -359,9 +358,7 @@ export const proactiveRouter = {
       const metricsObj: Record<string, number | string> = {};
 
       if (latestReadiness) {
-        parts.push(
-          `Readiness: ${latestReadiness.score}/100 (${latestReadiness.zone})`,
-        );
+        parts.push(`Readiness ${latestReadiness.score}/100`);
         metricsObj.readiness = latestReadiness.score;
         metricsObj.zone = latestReadiness.zone;
       }
@@ -369,31 +366,36 @@ export const proactiveRouter = {
       if (latestAdvanced?.acwr != null) {
         const acwr = latestAdvanced.acwr;
         const label =
-          acwr > 1.3 ? "caution" : acwr >= 0.8 ? "optimal" : "under-training";
-        parts.push(`ACWR: ${acwr.toFixed(2)} (${label})`);
+          acwr > 1.3
+            ? "Vorsicht"
+            : acwr >= 0.8
+              ? "im Rahmen"
+              : "unter der Grundlage";
+        parts.push(`ACWR ${de(acwr, 2)} (${label})`);
         metricsObj.acwr = acwr;
       }
 
       if (latestAdvanced?.tsb != null) {
         const tsb = latestAdvanced.tsb;
-        const label = tsb < -20 ? "fatigued" : tsb > 15 ? "fresh" : "balanced";
-        parts.push(`Form: ${tsb.toFixed(1)} (${label})`);
+        const label =
+          tsb < -20 ? "ermüdet" : tsb > 15 ? "frisch" : "ausgeglichen";
+        parts.push(`Form ${de(tsb, 1)} (${label})`);
         metricsObj.tsb = tsb;
       }
 
       if (today_metric?.totalSleepMinutes != null) {
         const hours = (today_metric.totalSleepMinutes / 60).toFixed(1);
-        parts.push(`Sleep: ${hours}h`);
+        parts.push(`Schlaf ${hours.replace(".", ",")} h`);
         metricsObj.sleepHours = Number(hours);
       }
 
       if (today_metric?.hrv != null) {
-        parts.push(`HRV: ${today_metric.hrv.toFixed(0)}ms`);
+        parts.push(`HRV ${today_metric.hrv.toFixed(0)} ms`);
         metricsObj.hrv = today_metric.hrv;
       }
 
       if (spo2Values.length > 0) {
-        parts.push(`SpO2: ${spo2Values[0]}%`);
+        parts.push(`SpO2 ${spo2Values[0]} %`);
         metricsObj.spo2 = spo2Values[0]!;
       }
 
@@ -409,40 +411,38 @@ export const proactiveRouter = {
         (i) => i.severity === "warn" || i.severity === "critical",
       ).length;
 
-      let icon: string;
       let statusWord: string;
       let titleScoreSuffix: string;
       let nextSessionSuggestion: string;
       if (latestReadiness) {
         const score = latestReadiness.score;
         const zone = latestReadiness.zone;
-        icon = score >= 70 ? "🟢" : score >= 40 ? "🟡" : "🔴";
-        statusWord = score >= 70 ? "Good" : score >= 40 ? "Fair" : "Low";
+        statusWord = score >= 70 ? "gut" : score >= 40 ? "mittel" : "niedrig";
         titleScoreSuffix = ` (${score}/100)`;
         nextSessionSuggestion =
-          zone === "high"
-            ? "Great day for a quality session or race effort."
-            : "Continue your planned training. Monitor how you feel.";
+          // prime is the higher zone and was missing here, so the best
+          // days got the weaker advice.
+          zone === "prime" || zone === "high"
+            ? "Ein guter Tag für eine Qualitätseinheit oder einen Wettkampf."
+            : "Wie geplant trainieren und auf dein Gefühl achten.";
       } else {
         // No readiness row for today yet — keep tone neutral but never
         // mask a critical condition. Always carry "Readiness pending"
         // in the title so users know the score will appear later.
-        icon = criticalCount > 0 ? "🔴" : warningCount > 0 ? "🟡" : "🟢";
         statusWord =
-          warningCount > 0 ? "Review · Readiness pending" : "Readiness pending";
+          warningCount > 0 ? "prüfen · Readiness folgt" : "Readiness folgt";
         titleScoreSuffix = "";
         nextSessionSuggestion =
-          "Readiness will appear once today's metrics are computed. Continue your planned training.";
+          "Die Readiness erscheint, sobald die heutigen Werte berechnet sind. Bis dahin wie geplant trainieren.";
       }
 
       let summary: string;
       if (parts.length === 0) {
-        summary =
-          "No recent metrics available. Make sure Garmin sync is running and data is flowing.";
+        summary = "Keine aktuellen Werte. Prüfe, ob der Garmin-Sync läuft.";
       } else if (warningCount > 0) {
-        summary = `${parts.join(" · ")}. ${warningCount} concern${warningCount > 1 ? "s" : ""} flagged above — review and adjust your training plan.`;
+        summary = `${parts.join(" · ")}. ${warningCount} ${warningCount > 1 ? "Hinweise" : "Hinweis"} oben — Trainingsplan prüfen und anpassen.`;
       } else {
-        summary = `${parts.join(" · ")}. All metrics within normal ranges — you're on track.`;
+        summary = `${parts.join(" · ")}. Alle Werte im Normalbereich — du bist auf Kurs.`;
       }
 
       insights.push({
@@ -450,13 +450,13 @@ export const proactiveRouter = {
         date: today,
         insightType: "daily_summary",
         severity: "info",
-        title: `${icon} Daily Status — ${statusWord}${titleScoreSuffix}`,
+        title: `Tagesstatus: ${statusWord}${titleScoreSuffix}`,
         body: summary,
         metrics: metricsObj,
         confidence: 0.9,
         actionSuggestion:
           warningCount > 0
-            ? "Address the flagged concerns before your next hard session."
+            ? "Die markierten Punkte vor der nächsten harten Einheit klären."
             : nextSessionSuggestion,
         generatedBy: "rules",
       });
@@ -511,7 +511,7 @@ export const proactiveRouter = {
       const unreadOnly = input?.unreadOnly ?? true;
       const conditions = [
         eq(AiInsight.userId, userId),
-        gte(AiInsight.date, dateNDaysAgo(days)),
+        gte(AiInsight.date, localIsoDay(days)),
       ];
       if (unreadOnly) {
         conditions.push(eq(AiInsight.isRead, false));

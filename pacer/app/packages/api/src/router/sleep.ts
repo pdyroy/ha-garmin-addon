@@ -11,6 +11,7 @@ import {
   generateSleepCoachResult,
 } from "@acme/engine";
 
+import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 // Convert a DB row to engine input
@@ -48,12 +49,6 @@ function toMetricInput(row: typeof DailyMetric.$inferSelect): DailyMetricInput {
   };
 }
 
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
-}
-
 export const sleepRouter = {
   getCoach: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
@@ -73,7 +68,7 @@ export const sleepRouter = {
     const recentMetrics = await ctx.db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, getDateString(28)),
+        gte(DailyMetric.date, localIsoDay(28)),
       ),
       orderBy: desc(DailyMetric.date),
     });
@@ -130,7 +125,7 @@ export const sleepRouter = {
       const rows = await ctx.db.query.DailyMetric.findMany({
         where: and(
           eq(DailyMetric.userId, ctx.session.user.id),
-          gte(DailyMetric.date, getDateString(input.days)),
+          gte(DailyMetric.date, localIsoDay(input.days)),
         ),
         orderBy: desc(DailyMetric.date),
       });
@@ -156,7 +151,7 @@ export const sleepRouter = {
       const rows = await ctx.db.query.DailyMetric.findMany({
         where: and(
           eq(DailyMetric.userId, ctx.session.user.id),
-          gte(DailyMetric.date, getDateString(input.days)),
+          gte(DailyMetric.date, localIsoDay(input.days)),
         ),
         orderBy: desc(DailyMetric.date),
       });

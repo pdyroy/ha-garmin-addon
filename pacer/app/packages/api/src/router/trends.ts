@@ -11,6 +11,7 @@ import {
   findNotableChanges,
 } from "@acme/engine";
 
+import { dayInTimezone, localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 type DB = typeof _dependencies_db;
@@ -45,7 +46,7 @@ async function fetchStrainByDate(
   // Group by date, take max strain per day
   const byDate = new Map<string, number>();
   for (const a of activities) {
-    const date = a.startedAt.toISOString().split("T")[0]!;
+    const date = dayInTimezone(a.startedAt);
     const strain = a.strainScore ?? computeStrainScore(a.trimpScore ?? 0);
     const existing = byDate.get(date) ?? 0;
     byDate.set(date, Math.max(existing, strain));
@@ -100,20 +101,11 @@ async function fetchMetricData(
     stress: (r) => r.stressScore,
   };
 
-  const extractor =
-    fieldMap[
-      metric as Exclude<z.infer<typeof trendMetricEnum>, "strain" | "readiness">
-    ];
+  const extractor = fieldMap[metric];
   return metrics.flatMap((r) => {
     const v = extractor(r);
     return v != null ? [{ date: r.date, value: v }] : [];
   });
-}
-
-function getDateString(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split("T")[0]!;
 }
 
 export const trendsRouter = {
@@ -126,7 +118,7 @@ export const trendsRouter = {
       // one day to get exactly `days` calendar dates including today.
       // Previously: 7d window returned 8 distinct days (#157 — Insights
       // "This Week" showed "8 days tracked").
-      const since = getDateString(days - 1);
+      const since = localIsoDay(days - 1);
 
       const readinessScores = await ctx.db.query.ReadinessScore.findMany({
         where: and(
@@ -203,7 +195,7 @@ export const trendsRouter = {
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const since = getDateString(input.days);
+      const since = localIsoDay(input.days);
 
       if (input.metric === "readiness") {
         const scores = await ctx.db.query.ReadinessScore.findMany({
@@ -260,7 +252,7 @@ export const trendsRouter = {
       };
       const days = periodDays[input.period];
       const userId = ctx.session.user.id;
-      const since = getDateString(days);
+      const since = localIsoDay(days);
 
       const values = await fetchMetricData(ctx.db, userId, input.metric, since);
       if (values.length === 0) return null;
@@ -278,7 +270,7 @@ export const trendsRouter = {
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const since = getDateString(input.days);
+      const since = localIsoDay(input.days);
 
       const values = await fetchMetricData(ctx.db, userId, input.metric, since);
 
@@ -295,7 +287,7 @@ export const trendsRouter = {
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const since = getDateString(input.days);
+      const since = localIsoDay(input.days);
 
       const values = await fetchMetricData(ctx.db, userId, input.metric, since);
 
@@ -311,7 +303,7 @@ export const trendsRouter = {
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const since = getDateString(input.days);
+      const since = localIsoDay(input.days);
 
       const hasStrain = input.metrics.includes("strain");
       const nonStrain = input.metrics.filter((m) => m !== "strain");
@@ -371,9 +363,6 @@ export const trendsRouter = {
         entries.push([metric, series]);
       }
 
-      return Object.fromEntries(entries) as Record<
-        string,
-        { date: string; value: number }[]
-      >;
+      return Object.fromEntries(entries);
     }),
 } satisfies TRPCRouterRecord;

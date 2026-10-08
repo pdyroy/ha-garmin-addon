@@ -43,7 +43,12 @@ import {
   parsePerMinuteSeries,
   parseRunTarget,
 } from "./run-digest";
-import { dayInTimezone, todayInTimezone } from "./timezone";
+import {
+  dayInTimezone,
+  localIsoDay,
+  resolveTimezone,
+  todayInTimezone,
+} from "./timezone";
 import { pickBestVO2maxEstimate } from "./vo2max";
 
 // Drizzle db type — keep generic to avoid coupling to the concrete client
@@ -66,12 +71,6 @@ export function humanizeActivities<
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function dateNDaysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().split("T")[0]!;
-}
 
 // ---------------------------------------------------------------------------
 // Intent detection — widen the recent-activities window when the user asks
@@ -144,12 +143,7 @@ export function selectMostRecentRun(
 ): RunCandidate | undefined {
   const isRun = (a: RunCandidate) =>
     (a.sportType ?? "").toLowerCase().includes("run");
-  return (
-    candidates.find(isRun) ??
-    candidates[0] ??
-    all.find(isRun) ??
-    all[0]
-  );
+  return candidates.find(isRun) ?? candidates[0] ?? all.find(isRun) ?? all[0];
 }
 
 function fmtMin(mins: number | null | undefined): string {
@@ -159,10 +153,7 @@ function fmtMin(mins: number | null | undefined): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function classifyVO2max(
-  value: number,
-  sex: string | null | undefined,
-): string {
+function classifyVO2max(value: number, sex: string | null | undefined): string {
   // Simplified ACSM percentile classification
   if (sex === "female") {
     if (value >= 45) return "Excellent";
@@ -258,7 +249,7 @@ export async function buildDataContext(
     db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, dateNDaysAgo(14)),
+        gte(DailyMetric.date, localIsoDay(14)),
       ),
       orderBy: desc(DailyMetric.date),
       limit: 14,
@@ -311,7 +302,7 @@ export async function buildDataContext(
     db.query.JournalEntry.findMany({
       where: and(
         eq(JournalEntry.userId, userId),
-        gte(JournalEntry.date, dateNDaysAgo(7)),
+        gte(JournalEntry.date, localIsoDay(7)),
       ),
       orderBy: desc(JournalEntry.date),
       limit: 7,
@@ -328,7 +319,7 @@ export async function buildDataContext(
     db.query.AdvancedMetric.findMany({
       where: and(
         eq(AdvancedMetric.userId, userId),
-        gte(AdvancedMetric.date, dateNDaysAgo(42)),
+        gte(AdvancedMetric.date, localIsoDay(42)),
       ),
       orderBy: desc(AdvancedMetric.date),
       limit: 42,
@@ -373,7 +364,7 @@ export async function buildDataContext(
     db.query.DailyMetric.findMany({
       where: and(
         eq(DailyMetric.userId, userId),
-        gte(DailyMetric.date, dateNDaysAgo(90)),
+        gte(DailyMetric.date, localIsoDay(90)),
       ),
       orderBy: desc(DailyMetric.date),
       limit: 90,
@@ -441,7 +432,7 @@ export async function buildDataContext(
 
   const todayMetric = metrics14[0];
   const latestAdvMetric = advancedMetrics42[0];
-  const tz = profile?.timezone ?? "UTC";
+  const tz = resolveTimezone(profile?.timezone);
   const todayIso = todayInTimezone(tz);
   // Data freshness: "today's metrics" are the NEWEST daily_metric row, which
   // can be a day or more old when sync is behind. Without this the coach
@@ -465,7 +456,7 @@ export async function buildDataContext(
     todayMetric?.date ??
     latestAdvMetric?.date ??
     latestVo2?.date ??
-    dateNDaysAgo(0);
+    localIsoDay(0);
   const readinessZone = latestReadiness?.zone ?? "unavailable";
   const latestVo2Value = latestVo2?.value ?? profile?.vo2maxRunning;
 
@@ -484,7 +475,7 @@ export async function buildDataContext(
   const nightsChrono = [...metrics90].sort((a, b) =>
     a.date.localeCompare(b.date),
   );
-  const nightSignal = getLatestNightSignal(nightsChrono as DailyMetricInput[]);
+  const nightSignal = getLatestNightSignal(nightsChrono);
 
   // HRV baseline (M7 vs 60-day B±SWC band) and the HRV x RHR quadrant —
   // both read the same 90-day history, "as of" the most recent day we have.
@@ -499,9 +490,7 @@ export async function buildDataContext(
 
   // Sleep Regularity Index (Phillips et al. 2017) — the best-evidenced
   // single sleep measure in this engine (Windred et al. 2024, UK Biobank).
-  const sleepRegularityResult = computeSleepRegularityIndex(
-    metrics90 as DailyMetricInput[],
-  );
+  const sleepRegularityResult = computeSleepRegularityIndex(metrics90);
 
   // Adaptive race prediction — reuses the YTD activity fetch already made
   // above (same sportType/startedAt/durationMinutes/distanceMeters shape
@@ -620,7 +609,9 @@ export async function buildDataContext(
             ? `- Latest daily metrics are from today (${todayIso}) — current.`
             : `- Latest daily metrics are from ${todayMetricDate ?? "unknown"} (NOT today ${todayIso}). The Garmin sync may be behind. Do NOT present body_battery/HRV/readiness from this row as "current/now"; instead say they are from ${todayMetricDate ?? "an earlier day"} and that newer values may arrive after the next sync.`,
           ...(stalenessHours != null && !todayMetricIsToday
-            ? [`- Approximate staleness: ~${stalenessHours}h since that row was written.`]
+            ? [
+                `- Approximate staleness: ~${stalenessHours}h since that row was written.`,
+              ]
             : []),
         ].join("\n"),
       );
@@ -632,15 +623,14 @@ export async function buildDataContext(
   // and inject them up front so multi-year questions are grounded. Gated and
   // best-effort — a miss never blocks the turn. Only runs for aggregate intent
   // so recent precise questions stay fast (no extra embedding round-trip).
-  let historyBlock = "";
   if (intent.isAggregate && isMemoryEnabled()) {
     try {
       const retrieval = await retrieveHistory(userId, options?.message ?? "");
-      historyBlock = renderHistoryBlock(retrieval);
+      const historyBlock = renderHistoryBlock(retrieval);
+      if (historyBlock) sections.push(historyBlock);
     } catch {
-      historyBlock = "";
+      // Memory is best-effort; answer from the recent context alone.
     }
-    if (historyBlock) sections.push(historyBlock);
   }
 
   // 1. Athlete Profile -----------------------------------------------------
@@ -667,10 +657,7 @@ export async function buildDataContext(
         );
     }
     if (latestVo2) {
-      const classification = classifyVO2max(
-        latestVo2.value,
-        profile?.sex,
-      );
+      const classification = classifyVO2max(latestVo2.value, profile?.sex);
       lines.push(
         `- VO2max: ${latestVo2.value.toFixed(1)} ml/kg/min (${classification}) [${prettySport(latestVo2.sport)}]`,
       );
@@ -794,9 +781,7 @@ export async function buildDataContext(
         a.distanceMeters != null
           ? `${(a.distanceMeters / 1000).toFixed(1)}km`
           : "";
-      const when = a.startedAt
-        ? new Date(a.startedAt).toISOString().split("T")[0]
-        : "";
+      const when = a.startedAt ? dayInTimezone(new Date(a.startedAt)) : "";
       lines.push(
         `- ${when ? `${when} ` : ""}${a.sportTypeLabel}: ${dur}min${dist ? `, ${dist}` : ""}, ${hr}${strain ? `, ${strain}` : ""}`,
       );
@@ -811,9 +796,7 @@ export async function buildDataContext(
       lines.push("");
       lines.push("- Running form (recent runs):");
       for (const a of runLike) {
-        const when = a.startedAt
-          ? new Date(a.startedAt).toISOString().split("T")[0]
-          : "";
+        const when = a.startedAt ? dayInTimezone(new Date(a.startedAt)) : "";
         const cad =
           a.avgCadence != null
             ? `${Math.round(a.avgCadence)} spm`
@@ -842,8 +825,7 @@ export async function buildDataContext(
   {
     const todaysSessions = humanizedActivities10.filter(
       (a) =>
-        a.startedAt &&
-        dayInTimezone(new Date(a.startedAt), tz) === todayIso,
+        a.startedAt && dayInTimezone(new Date(a.startedAt), tz) === todayIso,
     );
     const lines: string[] = [`## Today's Training (${todayIso})`];
     if (todaysSessions.length > 0) {
@@ -868,7 +850,9 @@ export async function buildDataContext(
           `- ${a.sportTypeLabel}${t ? ` ${t}` : ""}: ${dur}min${dist ? `, ${dist}` : ""}, ${hr}${strain ? `, ${strain}` : ""}`,
         );
       }
-      lines.push(`- Total today: ${totalMinutes} min across ${todaysSessions.length} session(s)`);
+      lines.push(
+        `- Total today: ${totalMinutes} min across ${todaysSessions.length} session(s)`,
+      );
     } else {
       lines.push(
         "- No activity recorded for today. This does NOT mean the athlete rested — a session today may simply not be synced yet (add-on syncs on an interval). If asked whether today's run was good, say you have no synced session for today and that today's activity may still be pending sync — do not assume rest or judge an unsynced run.",
@@ -978,7 +962,11 @@ export async function buildDataContext(
   // Always-on aggregate so the LLM can answer "all my runs this year"
   // even when the user phrases it in a way intent detection misses.
   if (activitiesYtd.length > 0) {
-    type Agg = { count: number; durationMin: number; distanceKm: number };
+    interface Agg {
+      count: number;
+      durationMin: number;
+      distanceKm: number;
+    }
     const bySport = new Map<string, Agg>();
     let totalCount = 0;
     let totalDurMin = 0;
@@ -1275,7 +1263,7 @@ export async function buildDataContext(
 
   // 8. Interventions (recent) ----------------------------------------------
   if (interventions10.length > 0) {
-    const cutoff = dateNDaysAgo(30);
+    const cutoff = localIsoDay(30);
     const recent = interventions10.filter((i) => i.date >= cutoff);
     if (recent.length > 0) {
       const lines: string[] = ["## Recent Interventions (Last 30 Days)"];
@@ -1382,7 +1370,7 @@ export async function buildDataContext(
       daysAgo: number,
       getter: (item: T) => number | null | undefined,
     ): number | null => {
-      const target = dateNDaysAgo(daysAgo);
+      const target = localIsoDay(daysAgo);
       // Find closest entry on or before the target date
       for (const item of arr) {
         if (item.date <= target) {
@@ -1478,7 +1466,7 @@ export async function buildDataContext(
 
     // Resting HR trend (from metrics14)
     const todayMetric = metrics14[0];
-    const day7Metric = metrics14.find((m) => m.date <= dateNDaysAgo(7));
+    const day7Metric = metrics14.find((m) => m.date <= localIsoDay(7));
     if (todayMetric?.restingHr != null && day7Metric?.restingHr != null) {
       const now = todayMetric.restingHr;
       const prev = day7Metric.restingHr;
@@ -1578,7 +1566,7 @@ export async function buildDataContext(
       latestAdvMetric.atl != null &&
       latestAdvMetric.tsb != null
     ) {
-      const ctl7 = advancedMetrics42.find((m) => m.date <= dateNDaysAgo(7));
+      const ctl7 = advancedMetrics42.find((m) => m.date <= localIsoDay(7));
       let rampNote = "";
       if (ctl7?.ctl != null && latestAdvMetric.rampRate != null) {
         rampNote =

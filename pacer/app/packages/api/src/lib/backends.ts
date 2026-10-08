@@ -138,7 +138,9 @@ export async function chat(
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      throw new Error(`AI backend error ${response.status}: ${body.slice(0, 200)}`);
+      throw new Error(
+        `AI backend error ${response.status}: ${body.slice(0, 200)}`,
+      );
     }
 
     const data = (await response.json()) as {

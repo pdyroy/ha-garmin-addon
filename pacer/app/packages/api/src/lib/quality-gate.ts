@@ -157,9 +157,7 @@ export function collectSupportedContext(context: string): SupportedContext {
     const start = m.index ?? 0;
     const end = start + m[0].length;
     // Skip any number that is part of an already-consumed unit token.
-    const consumed = consumedSpans.some(
-      (s) => start < s.end && end > s.start,
-    );
+    const consumed = consumedSpans.some((s) => start < s.end && end > s.start);
     if (consumed) continue;
     const v = parseNum(m[0]);
     if (Number.isFinite(v)) bare.push(v);
@@ -201,7 +199,9 @@ export function evaluateResponseQuality(
       // token, so a fabricated "top 30%" is never approved by an unrelated
       // "30km" figure.
       const sameUnit = supported.byUnit.get(c.unit) ?? [];
-      return !isSupported(c.value, sameUnit) && !isSupported(c.value, supported.bare);
+      return (
+        !isSupported(c.value, sameUnit) && !isSupported(c.value, supported.bare)
+      );
     }
     // Bare decimal claim → backed by any bare context number.
     return !isSupported(c.value, supported.bare);
@@ -233,9 +233,9 @@ export function qualityBadge(result: QualityResult): string {
     .join(", ");
   const lead =
     result.confidence === "low"
-      ? "⚠️ Low confidence: several figures above are not in your synced data and may be estimates"
-      : "⚠️ Some figures above are not in your synced data and may be estimates";
+      ? "⚠️ Geringe Verlässlichkeit: mehrere Zahlen oben stehen nicht in deinen synchronisierten Daten und könnten geschätzt sein"
+      : "⚠️ Einige Zahlen oben stehen nicht in deinen synchronisierten Daten und könnten geschätzt sein";
   return `\n\n> ${lead}${
     n > 0 ? ` (${figures}${n > 4 ? ", …" : ""})` : ""
-  }. Ask for a specific date range to get verified numbers.`;
+  }. Frag nach einem konkreten Zeitraum, um belegte Werte zu bekommen.`;
 }

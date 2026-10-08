@@ -3,7 +3,8 @@
 
 import type { Recommendation } from "@acme/engine";
 
-import { chat, isBackendConfigured, type ChatMessage } from "./backends";
+import type { ChatMessage } from "./backends";
+import { chat, isBackendConfigured } from "./backends";
 import { humanizeActivityName } from "./humanize";
 
 export interface RecommendationFramingInput {

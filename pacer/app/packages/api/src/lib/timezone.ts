@@ -26,6 +26,22 @@ function getFormatter(zone: string): Intl.DateTimeFormat {
 }
 
 /**
+ * The athlete's effective IANA zone.
+ *
+ * Profile.timezone defaults to "UTC" at the column level, so an untouched
+ * profile cannot be told apart from one deliberately set to UTC. The add-on's
+ * `user_timezone` option (USER_TIMEZONE) is what the Python sync and metrics
+ * workers bucket days by, so it wins over that default — otherwise the web UI
+ * and the HA sensors disagree on which calendar day "today" is.
+ */
+export function resolveTimezone(tz?: string | null): string {
+  if (tz && tz !== "UTC") return tz;
+
+  const env = process.env.USER_TIMEZONE?.trim();
+  return env || tz || "UTC";
+}
+
+/**
  * Project a `Date` onto a calendar day in a specific IANA timezone.
  *
  * Returns an ISO `YYYY-MM-DD` string. We resolve via `Intl.DateTimeFormat`
@@ -33,10 +49,7 @@ function getFormatter(zone: string): Intl.DateTimeFormat {
  * day N appears on day N+1 for an athlete in Sydney and on day N for an
  * athlete in San Francisco. Falls back to UTC if the zone is invalid.
  */
-export function dayInTimezone(
-  date: Date,
-  tz: string | null | undefined,
-): string {
+export function dayInTimezone(date: Date, tz?: string | null): string {
   // Guard against invalid Dates (e.g., an Activity row with a malformed
   // `startedAt`). `Intl.DateTimeFormat.format()` and `.toISOString()` both
   // throw `RangeError: Invalid time value` for these, which would 500 the
@@ -45,7 +58,7 @@ export function dayInTimezone(
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return "1970-01-01";
   }
-  const zone = tz && tz.length > 0 ? tz : "UTC";
+  const zone = resolveTimezone(tz);
   try {
     // Extract Y/M/D via `formatToParts` rather than `format()` so the
     // output is locale-independent. The Alpine `nodejs` package ships
@@ -74,8 +87,19 @@ export function dayInTimezone(
  * Compute "today" in the athlete's timezone as a `YYYY-MM-DD` string.
  * Used as the upper bound when zero-padding the daily-load series.
  */
-export function todayInTimezone(tz: string | null | undefined): string {
+export function todayInTimezone(tz?: string | null): string {
   return dayInTimezone(new Date(), tz);
+}
+
+/**
+ * The athlete's calendar day `daysAgo` days before today, as `YYYY-MM-DD`.
+ *
+ * Replaces the per-router `new Date().toISOString().split("T")[0]` helpers,
+ * which answered with the UTC day: for anyone east of UTC the morning
+ * readiness check read yesterday's row until UTC midnight caught up.
+ */
+export function localIsoDay(daysAgo = 0, tz?: string | null): string {
+  return shiftIsoDay(todayInTimezone(tz), -daysAgo);
 }
 
 /**

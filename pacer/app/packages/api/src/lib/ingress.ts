@@ -32,7 +32,6 @@ function secureEquals(a: string, b: string): boolean {
 export function isTrustedIngressRequest(
   headers: Headers | null | undefined,
 ): boolean {
-  // eslint-disable-next-line no-restricted-properties
   const expected = process.env.INGRESS_AUTH_TOKEN?.trim();
   if (!expected || !headers) return false;
   const provided = headers.get(INGRESS_AUTH_HEADER);
@@ -55,8 +54,8 @@ export function isSingleUserFallbackAllowed(
   headers: Headers | null | undefined,
 ): boolean {
   if (isTrustedIngressRequest(headers)) return true;
-  // eslint-disable-next-line no-restricted-properties
+
   if (process.env.NODE_ENV !== "production") return true;
-  // eslint-disable-next-line no-restricted-properties
+
   return process.env.DEV_BYPASS_AUTH === "true";
 }

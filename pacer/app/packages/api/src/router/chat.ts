@@ -5,8 +5,9 @@ import { desc, eq } from "@acme/db";
 import { ChatMessage } from "@acme/db/schema";
 
 import type { AgentType } from "../lib/agent-prompts";
+import type { ChatMessage as AiChatMessage } from "../lib/backends";
 import { getAgentPrompt } from "../lib/agent-prompts";
-import { chat as aiChat, isBackendConfigured, type ChatMessage as AiChatMessage } from "../lib/backends";
+import { chat as aiChat, isBackendConfigured } from "../lib/backends";
 import { buildDataContext } from "../lib/data-context";
 import { humanizeActivityName } from "../lib/humanize";
 import { renumberOrderedLists } from "../lib/llm-post";
@@ -24,9 +25,9 @@ const AGENT_LABELS: Record<AgentType, string> = {
   recovery: "Recovery Specialist",
 };
 
-// Mutex: only 1 AI request at a time to prevent OOM on low-memory devices
-let _aiInFlight = false;
-let _aiAbortController: AbortController | null = null;
+// One AI request at a time: a second message while the first is still being
+// answered gets a "busy" reply instead of a parallel 200s request.
+let aiInFlight = false;
 
 // 45s was not enough for a reasoning model: the chain of thought alone can
 // run well past it on a full coaching prompt, and the request was aborted
@@ -38,29 +39,32 @@ const ACTIVITY_NAME_SLUG_PATTERN =
   /\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g;
 
 /**
- * Quick data-driven fallback when Ollama is unreachable.
- * Extracts a few key points from the data context so the user still gets
- * something useful.
+ * What the athlete sees when no LLM answered: why, and the data the coach
+ * would have used, so the turn is still worth something.
  */
-function generateFallbackResponse(
-  userMessage: string,
+function fallbackResponse(
+  reason: "unconfigured" | "failed",
   dataContext: string,
 ): string {
-  const lines: string[] = [];
-  lines.push(
-    "The AI service is temporarily unavailable. Here's a summary of your current data:\n",
-  );
+  const lead =
+    reason === "unconfigured"
+      ? "ℹ️ Kein KI-Backend eingerichtet — trage `ai_backend`, `ai_api_key` und `ai_model` in den Add-on-Optionen ein. Bis dahin hier deine aktuellen Daten:"
+      : "⚠️ Der KI-Dienst ist gerade nicht erreichbar. Versuch es gleich noch einmal — bis dahin deine aktuellen Daten:";
+  return `${lead}\n\n${dataContext}`;
+}
 
-  // Pull key sections from the data context
-  for (const section of dataContext.split("\n\n")) {
-    const header = section.split("\n")[0];
-    if (header) lines.push(section);
-  }
+/**
+ * Footers appended to stored answers (quality badge, and the per-message
+ * disclaimer older versions added). Stripped before an answer is fed back to
+ * the model as history, so the model neither pays for nor imitates them.
+ */
+const FOOTER_MARKERS = ["\n\n> ⚠️", "\n\n---\n*⚠️ Disclaimer"];
 
-  lines.push(
-    "\n_Try again in a moment for a full AI-powered analysis of your question._",
+export function stripAnswerFooter(content: string): string {
+  const cut = Math.min(
+    ...FOOTER_MARKERS.map((m) => content.indexOf(m)).filter((i) => i >= 0),
   );
-  return lines.join("\n");
+  return Number.isFinite(cut) ? content.slice(0, cut) : content;
 }
 
 function humanizeActivityNamesInText(text: string): string {
@@ -111,27 +115,19 @@ export const chatRouter = {
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      // Cancel any in-flight AI request (prevents OOM from retries)
-      if (_aiInFlight && _aiAbortController) {
-        console.log("[Chat] Cancelling previous AI request");
-        _aiAbortController.abort();
-      }
-
-      // Guard: reject if another request is still running
-      if (_aiInFlight) {
+      if (aiInFlight) {
         return {
           id: "busy",
           userId,
           role: "assistant" as const,
           content:
-            "⏳ Still processing your previous question. Please wait a moment...",
+            "⏳ Ich beantworte noch deine vorige Frage — einen Moment bitte.",
           context: { agent: input.agent },
           createdAt: new Date(),
         };
       }
 
-      _aiInFlight = true;
-      _aiAbortController = new AbortController();
+      aiInFlight = true;
 
       try {
         // 1. Save user message
@@ -163,21 +159,15 @@ export const chatRouter = {
             "## Athlete Data\nNone of the athlete data is currently available. Say so honestly and avoid inventing any numbers.";
         }
 
-        // 3. Get agent-specific system prompt (trimmed for low-memory devices)
         const systemPrompt = getAgentPrompt(input.agent);
 
-        // 4. Get recent chat history (last 5 messages — reduced from 10 for memory)
+        // Last five turns, oldest first after the reverse below.
         const history = await ctx.db.query.ChatMessage.findMany({
           where: eq(ChatMessage.userId, userId),
           orderBy: desc(ChatMessage.createdAt),
           limit: 5,
         });
 
-        // 5. Call AI backend: OpenRouter (if configured) → HA Conversation → Ollama → fallback
-        let responseContent: string;
-        const fullPrompt = `${systemPrompt}\n\n## Current Athlete Data\n${dataContext}\n\n## User Question\n${input.content}`;
-
-        // Shared message array for the message-based backend.
         // `history` already includes the just-saved user message.
         const chatMessages: AiChatMessage[] = [
           {
@@ -186,46 +176,45 @@ export const chatRouter = {
           },
           ...history.reverse().map((m) => ({
             role: m.role as "user" | "assistant",
-            content: m.content,
+            content: stripAnswerFooter(m.content),
           })),
         ];
 
         console.log(
-          `[Chat] Prompt size: ${fullPrompt.length} chars, data context: ${dataContext.length} chars`,
+          `[Chat] Prompt: ${systemPrompt.length + dataContext.length} chars system, ${history.length} history messages`,
         );
 
-        // Dispatch to the single OpenAI-compatible backend (requesty /
-        // openrouter). The prompt carries the athlete's health context —
-        // medications, diagnoses, injuries — so no secondary backend is ever
-        // quietly substituted; on failure we degrade to a rules-based data
-        // summary rather than send health data to an endpoint the user did
-        // not choose.
-        try {
-          if (!isBackendConfigured()) {
-            throw new Error(
-              "No AI backend configured (set AI_BACKEND + AI_API_KEY/AI_MODEL)",
+        // The prompt carries the athlete's health context — medications,
+        // diagnoses, injuries — so no secondary backend is ever quietly
+        // substituted; on failure we degrade to the data summary rather than
+        // send health data to an endpoint the user did not choose.
+        let responseContent: string;
+        let answered = false;
+        if (!isBackendConfigured()) {
+          responseContent = fallbackResponse("unconfigured", dataContext);
+        } else {
+          try {
+            responseContent = normalizeAssistantMessageContent(
+              await aiChat(chatMessages, {
+                temperature: 0.7,
+                timeoutMs: AI_TIMEOUT_MS,
+              }),
             );
+            answered = true;
+          } catch (e) {
+            console.error(
+              `[Chat] AI backend failed:`,
+              e instanceof Error ? e.message : e,
+            );
+            responseContent = fallbackResponse("failed", dataContext);
           }
-          responseContent = await aiChat(chatMessages, {
-            temperature: 0.7,
-            timeoutMs: AI_TIMEOUT_MS,
-          });
-        } catch (e) {
-          console.error(
-            `[Chat] AI backend failed:`,
-            e instanceof Error ? e.message : e,
-          );
-          responseContent = `⚠️ AI service unavailable. Falling back to data summary:\n\n${generateFallbackResponse(input.content, dataContext)}`;
         }
 
-        // 6. Normalize common LLM markdown issues, then append disclaimer
-        responseContent = normalizeAssistantMessageContent(responseContent);
-
-        // 6b. Quality gate: cross-check numeric claims against the data
-        // context the model was given and append an honest caution banner
-        // when figures aren't backed by synced data. Default-on; set
-        // COACH_QUALITY_GATE_ENABLED=false to disable.
-        if (process.env.COACH_QUALITY_GATE_ENABLED !== "false") {
+        // Quality gate: cross-check the model's numeric claims against the
+        // context it was given and append an honest caution when figures are
+        // not backed by synced data. Default-on; COACH_QUALITY_GATE_ENABLED=false
+        // disables it.
+        if (answered && process.env.COACH_QUALITY_GATE_ENABLED !== "false") {
           try {
             const quality = evaluateResponseQuality(
               responseContent,
@@ -246,13 +235,6 @@ export const chatRouter = {
           }
         }
 
-        const disclaimer =
-          "\n\n---\n*⚠️ Disclaimer: This is AI-generated guidance, not professional medical advice. " +
-          "Individual results may vary. Consult a qualified healthcare professional " +
-          "for personalized advice, especially if you have pre-existing health conditions.*";
-        responseContent += disclaimer;
-
-        // 7. Save assistant response
         const agentLabel = AGENT_LABELS[input.agent];
         const [assistantMsg] = await ctx.db
           .insert(ChatMessage)
@@ -266,8 +248,7 @@ export const chatRouter = {
 
         return { ...assistantMsg!, agent: input.agent };
       } finally {
-        _aiInFlight = false;
-        _aiAbortController = null;
+        aiInFlight = false;
       }
     }),
 

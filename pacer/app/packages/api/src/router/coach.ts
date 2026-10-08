@@ -36,7 +36,12 @@ import {
 
 import { frameRecommendationReason, recordRecommendationAudit } from "../lib";
 import { getRuleEffectiveness } from "../lib/learning";
-import { dayInTimezone, shiftIsoDay, todayInTimezone } from "../lib/timezone";
+import {
+  dayInTimezone,
+  resolveTimezone,
+  shiftIsoDay,
+  todayInTimezone,
+} from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 const LLM_FRAME_TIMEOUT_MS = 5_000;
@@ -363,22 +368,22 @@ function auditDate(value: Date | string): string {
   return typeof value === "string" ? value : value.toISOString().slice(0, 10);
 }
 
-type ReconcileAuditPayload = {
+interface ReconcileAuditPayload {
   reconcile?: ReconcileResult;
   plannedId?: string | null;
   actualIds?: string[];
   plannedDurationMin?: number | null;
   actualDurationMin?: number;
-};
+}
 
-type AdherencePoint = {
+interface AdherencePoint {
   date: string;
   status: ReconcileResult["status"];
   plannedDurationMin: number | null;
   actualDurationMin: number;
   confidence: number;
   actualIds: string[];
-};
+}
 
 const RECOMMENDATION_ACTION_KINDS = [
   "intervention_accept",
@@ -388,14 +393,12 @@ const RECOMMENDATION_ACTION_KINDS = [
 
 type RecommendationActionKind = (typeof RECOMMENDATION_ACTION_KINDS)[number];
 
-type RecommendationActionPayload = {
+interface RecommendationActionPayload {
   deferToDate?: string | null;
-};
+}
 
 function coercePayload(value: unknown): ReconcileAuditPayload {
-  return value && typeof value === "object"
-    ? (value as ReconcileAuditPayload)
-    : {};
+  return value && typeof value === "object" ? value : {};
 }
 
 function statusFromAudit(
@@ -596,9 +599,7 @@ function pct(count: number, total: number): number {
 }
 
 function coerceActionPayload(value: unknown): RecommendationActionPayload {
-  return value && typeof value === "object"
-    ? (value as RecommendationActionPayload)
-    : {};
+  return value && typeof value === "object" ? value : {};
 }
 
 async function loadLatestRecommendationActionState(
@@ -924,7 +925,7 @@ export const coachRouter = {
           ),
         }),
       ]);
-      const timezone = profile?.timezone ?? "UTC";
+      const timezone = resolveTimezone(profile?.timezone);
       const actualRows = await ctx.db.query.Activity.findMany({
         where: and(
           eq(Activity.userId, userId),
