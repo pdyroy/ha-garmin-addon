@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PageShell } from "~/components/page-shell";
 import { Segmented } from "~/components/segmented";
@@ -19,6 +19,8 @@ import { StrengthLog } from "./log";
 
 type View = "log" | "history" | "exercises";
 
+const NEW_DAY_AFTER_HIDDEN_MS = 3 * 60 * 60 * 1000;
+
 /** Today in the browser's zone — the day the athlete is standing in. */
 function todayIso(): string {
   const now = new Date();
@@ -29,7 +31,24 @@ function todayIso(): string {
 
 export default function StrengthPage() {
   const [view, setView] = useState<View>("log");
-  const [date, setDate] = useState(todayIso);
+  // The day being logged is today unless another one was picked. "Today" is
+  // re-read when the tab comes back after hours in the background, so the
+  // morning after does not log into yesterday; a short look at another app
+  // around midnight does not split a running session.
+  const [today, setToday] = useState(todayIso);
+  const [picked, setPicked] = useState<string | null>(null);
+  const date = picked ?? today;
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (Date.now() - hiddenAt > NEW_DAY_AFTER_HIDDEN_MS) {
+        setToday(todayIso());
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const [exerciseId, setExerciseId] = useState<string | null>(null);
 
   const openExercise = (id: string) => {
@@ -62,13 +81,16 @@ export default function StrengthPage() {
               type="date"
               value={date}
               max={todayIso()}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
+              onChange={(e) => e.target.value && setPicked(e.target.value)}
               className="bg-card border-input focus-visible:border-ring focus-visible:ring-ring/40 h-11 rounded-md border px-3 text-base outline-none focus-visible:ring-[3px] sm:h-9 sm:text-sm"
             />
             {date !== todayIso() && (
               <button
                 type="button"
-                onClick={() => setDate(todayIso())}
+                onClick={() => {
+                  setToday(todayIso());
+                  setPicked(null);
+                }}
                 className="text-primary min-h-8 text-sm hover:underline"
               >
                 Heute
@@ -82,7 +104,7 @@ export default function StrengthPage() {
         <StrengthHistory
           onOpenExercise={openExercise}
           onOpenDay={(day) => {
-            setDate(day);
+            setPicked(day);
             setView("log");
           }}
         />

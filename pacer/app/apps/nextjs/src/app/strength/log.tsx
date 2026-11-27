@@ -107,6 +107,13 @@ interface Row {
   count: string;
   rpe: string;
   done: boolean;
+  /**
+   * What a saved set holds in the dimension this form does not show:
+   * repetitions on a timed exercise, seconds on any other. Sets from the
+   * watch or an older version can carry both, and a save sends every set of
+   * the exercise again — without this it would overwrite them.
+   */
+  kept?: number | null;
 }
 
 const FIELD =
@@ -146,6 +153,7 @@ function ExerciseBlock({
         count: String(timed ? (set.durationSeconds ?? "") : set.reps),
         rpe: decimalInputValue(set.rpe),
         done: true,
+        kept: timed ? set.reps : set.durationSeconds,
       }));
     }
     const count = plannedSets ?? entry.previous?.sets.length ?? 3;
@@ -197,11 +205,11 @@ function ExerciseBlock({
       sets: next
         .filter((row) => row.done)
         .map((row) => {
-          const count = parseDecimal(row.count) ?? 1;
+          const count = parseDecimal(row.count);
           return {
             weightKg: parseDecimal(row.weight),
-            reps: timed ? 1 : count,
-            durationSeconds: timed ? count : null,
+            reps: timed ? (row.kept ?? 1) : (count ?? 1),
+            durationSeconds: timed ? count : (row.kept ?? null),
             rpe: parseDecimal(row.rpe),
           };
         }),
@@ -465,7 +473,7 @@ function ExercisePicker({
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="picker-title"
-      className="bg-popover text-popover-foreground m-auto h-[85dvh] w-full max-w-md rounded-xl border p-0 shadow-xl backdrop:bg-black/50 max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none"
+      className="bg-popover text-popover-foreground backdrop:bg-scrim m-auto h-[85dvh] w-full max-w-md rounded-xl border p-0 shadow-xl max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none"
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-2 border-b py-2 pr-2 pl-4">

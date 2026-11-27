@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 
 import { toast } from "@acme/ui/toast";
 
 import { flush, subscribe } from "~/lib/offline-queue";
-import { useTRPC } from "~/trpc/react";
+import { useTRPC, useTRPCClient } from "~/trpc/react";
 
-/** A dead connection hangs far longer than it fails; give up and retry. */
+/** A dead connection hangs far longer than it fails; abort and retry. */
 const SEND_TIMEOUT_MS = 15_000;
 const RETRY_EVERY_MS = 20_000;
 
@@ -28,30 +28,37 @@ function isRefusal(err: unknown): err is TRPCClientError<never> {
  */
 export function OfflineSync() {
   const trpc = useTRPC();
+  const client = useTRPCClient();
   const queryClient = useQueryClient();
-  const { mutateAsync } = useMutation(
-    // "always": without a connection the send must fail at once and leave
-    // the retrying to the queue, not sit paused inside react-query.
-    trpc.strength.logExercise.mutationOptions({ networkMode: "always" }),
-  );
 
   useEffect(() => {
     const run = () =>
       void flush(async (payload) => {
         try {
-          await Promise.race([
-            mutateAsync(payload),
-            new Promise((_, reject) =>
-              setTimeout(reject, SEND_TIMEOUT_MS, new Error("timeout")),
-            ),
-          ]);
+          // Aborted, not merely abandoned: a request left hanging could
+          // still arrive after a newer save of the same exercise and, the
+          // save being a replace, put the older sets back.
+          await client.strength.logExercise.mutate(payload, {
+            signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+          });
         } catch (err) {
           if (!isRefusal(err)) throw err;
           toast.error(`Nicht gespeichert: ${err.message}`);
           return "refused";
         }
-        // Awaited, so the log shows the saved sets before the queued copy goes.
-        await queryClient.invalidateQueries(trpc.strength.pathFilter());
+        // Everything under strength.* is out of date now, but only the day
+        // is fetched again here — awaited, so the log shows the saved sets
+        // before the queued copy goes. History and records reload when they
+        // are next looked at; refetching them per tick would hold up the
+        // queue on exactly the connection it exists for.
+        void queryClient.invalidateQueries({
+          ...trpc.strength.pathFilter(),
+          refetchType: "none",
+        });
+        await queryClient.refetchQueries({
+          ...trpc.strength.day.pathFilter(),
+          type: "active",
+        });
         return "saved";
       });
 
@@ -66,7 +73,7 @@ export function OfflineSync() {
       window.removeEventListener("online", run);
       document.removeEventListener("visibilitychange", run);
     };
-  }, [mutateAsync, queryClient, trpc]);
+  }, [client, queryClient, trpc]);
 
   return null;
 }
