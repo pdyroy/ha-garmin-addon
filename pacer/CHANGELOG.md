@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.1.1
+
+### Fixed
+
+- The add-on options — AI backend, API key, model and the rest — no longer
+  come back empty after the add-on was uninstalled and installed again.
+  Home Assistant drops them on uninstall; Pacer now keeps a copy in its
+  config folder and restores it on the first start, on the options page
+  too. Values entered before that first start are kept. The copy holds the
+  same secrets as the options and goes when you choose to delete the
+  add-on's configuration on uninstall.
+
 ## 3.1.0
 
 Your numbers next to other people's, each against a named reference group.
