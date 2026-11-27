@@ -2,22 +2,37 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { and, asc, eq, gte, inArray, lte } from "@acme/db";
-import { StrengthSet } from "@acme/db/schema";
+import type { db as Database } from "@acme/db/client";
+import type { MovementPattern, StrengthRecordKind } from "@acme/engine";
+import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from "@acme/db";
+import {
+  Activity,
+  CustomExercise,
+  GarminRaw,
+  Profile,
+  StrengthRoutine,
+  StrengthSet,
+} from "@acme/db/schema";
 import {
   computeCoverage,
-  findExercise,
+  computeRecords,
+  detectRecords,
+  EXERCISES,
+  groupSessions,
   MAX_SETS_PER_EXERCISE,
+  MOVEMENT_PATTERNS,
 } from "@acme/engine";
 
+import { mapGarminSets } from "../lib/garmin-strength";
+import { dayInTimezone, resolveTimezone } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 // ---------------------------------------------------------------------------
-// Strength logging — movement pattern coverage
+// Strength log — sets, records, routines, movement pattern coverage
 // ---------------------------------------------------------------------------
 //
-// Garmin records that a strength session happened but not what was in it, so
-// sets are entered here. Every procedure is protected and scoped to
+// Sets are entered here, live during the session, or imported from a Garmin
+// strength activity that recorded them. Every procedure is protected and scoped to
 // `ctx.session.user.id`: the add-on ships publicly, so an id is never read
 // from the input, and no procedure can reach another user's rows even when
 // handed a valid row id.
@@ -25,18 +40,70 @@ import { protectedProcedure } from "../trpc";
 /** How much history coverage needs to resolve staleness beyond the window. */
 const HISTORY_DAYS = 120;
 
+/** Prefix of a logged set's exercise id when the exercise is the athlete's own. */
+const CUSTOM_PREFIX = "custom-";
+
 /**
- * Only slugs that exist in EXERCISES are accepted. The column is free text,
- * so without this an arbitrary string would be stored and then silently
- * counted as unclassified forever.
+ * Checked against the catalogue and the athlete's own exercises inside each
+ * mutation (`requireExercise`): the column is free text, so an arbitrary
+ * string would otherwise be stored and never resolve to a name again.
  */
-const exerciseIdSchema = z
-  .string()
-  .min(1)
-  .max(60)
-  .refine((id) => findExercise(id) !== undefined, {
-    message: "Unknown exercise",
-  });
+const exerciseIdSchema = z.string().min(1).max(60);
+
+const patternSchema = z.enum(MOVEMENT_PATTERNS).nullable();
+
+interface KnownExercise {
+  id: string;
+  name: string;
+  pattern: MovementPattern | null;
+  custom: boolean;
+}
+
+/** The catalogue plus this athlete's own exercises, by id. */
+async function loadExercises(
+  db: typeof Database,
+  userId: string,
+): Promise<Map<string, KnownExercise>> {
+  const custom = await db
+    .select()
+    .from(CustomExercise)
+    .where(eq(CustomExercise.userId, userId));
+
+  const known = new Map<string, KnownExercise>(
+    EXERCISES.map((e) => [
+      e.id,
+      { id: e.id, name: e.name, pattern: e.pattern, custom: false },
+    ]),
+  );
+  for (const row of custom) {
+    const id = `${CUSTOM_PREFIX}${row.id}`;
+    known.set(id, {
+      id,
+      name: row.name,
+      pattern: patternSchema.safeParse(row.pattern).data ?? null,
+      custom: true,
+    });
+  }
+  return known;
+}
+
+function requireExercise(
+  known: Map<string, KnownExercise>,
+  id: string,
+): KnownExercise {
+  const exercise = known.get(id);
+  if (!exercise) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Unbekannte Übung" });
+  }
+  return exercise;
+}
+
+/** Monday of the week a YYYY-MM-DD day falls in. */
+function weekStart(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return isoDay(d);
+}
 
 /**
  * A single set. `reps` is required because every logged set is at least one
@@ -108,71 +175,179 @@ export const strengthRouter = {
         .default({ windowDays: 7, staleAfterDays: 10 }),
     )
     .query(async ({ ctx, input }) => {
-      const rows = await ctx.db
-        .select({
-          performedAt: StrengthSet.performedAt,
-          exerciseId: StrengthSet.exerciseId,
-        })
-        .from(StrengthSet)
-        .where(
-          and(
-            eq(StrengthSet.userId, ctx.session.user.id),
-            gte(StrengthSet.performedAt, daysAgo(HISTORY_DAYS)),
+      const userId = ctx.session.user.id;
+      const [known, rows] = await Promise.all([
+        loadExercises(ctx.db, userId),
+        ctx.db
+          .select({
+            performedAt: StrengthSet.performedAt,
+            exerciseId: StrengthSet.exerciseId,
+          })
+          .from(StrengthSet)
+          .where(
+            and(
+              eq(StrengthSet.userId, userId),
+              gte(StrengthSet.performedAt, daysAgo(HISTORY_DAYS)),
+            ),
           ),
-        );
+      ]);
 
-      return computeCoverage(rows, {
-        windowDays: input.windowDays,
-        staleAfterDays: input.staleAfterDays,
-      });
+      return computeCoverage(
+        rows.map((row) => ({
+          ...row,
+          pattern: known.get(row.exerciseId)?.pattern ?? null,
+        })),
+        { windowDays: input.windowDays, staleAfterDays: input.staleAfterDays },
+      );
     }),
 
-  /** Every set logged on one day, grouped by exercise in log order. */
-  day: protectedProcedure
-    .input(z.object({ date: daySchema }))
-    .query(async ({ ctx, input }) => {
-      const start = new Date(`${input.date}T00:00:00Z`);
-      const end = new Date(`${input.date}T23:59:59.999Z`);
-
-      const rows = await ctx.db
-        .select()
+  /** Every exercise that can be logged, most recently used first. */
+  exercises: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const [known, used] = await Promise.all([
+      loadExercises(ctx.db, userId),
+      ctx.db
+        .select({
+          exerciseId: StrengthSet.exerciseId,
+          lastUsed: sql<Date>`max(${StrengthSet.performedAt})`,
+        })
         .from(StrengthSet)
-        .where(
-          and(
-            eq(StrengthSet.userId, ctx.session.user.id),
-            gte(StrengthSet.performedAt, start),
-            lte(StrengthSet.performedAt, end),
-          ),
-        )
-        .orderBy(asc(StrengthSet.performedAt), asc(StrengthSet.setIndex));
+        .where(eq(StrengthSet.userId, userId))
+        .groupBy(StrengthSet.exerciseId),
+    ]);
+    const lastUsed = new Map(
+      used.map((u) => [u.exerciseId, isoDay(new Date(u.lastUsed))]),
+    );
 
-      const byExercise = new Map<string, typeof rows>();
-      for (const row of rows) {
-        const bucket = byExercise.get(row.exerciseId) ?? [];
-        bucket.push(row);
-        byExercise.set(row.exerciseId, bucket);
-      }
+    return [...known.values()]
+      .map((e) => ({ ...e, lastUsed: lastUsed.get(e.id) ?? null }))
+      .sort(
+        (a, b) =>
+          (b.lastUsed ?? "").localeCompare(a.lastUsed ?? "") ||
+          a.name.localeCompare(b.name, "de"),
+      );
+  }),
 
-      return [...byExercise.entries()].map(([exerciseId, sets]) => ({
-        exerciseId,
-        name: findExercise(exerciseId)?.name ?? exerciseId,
-        pattern: findExercise(exerciseId)?.pattern ?? null,
-        sets: sets.map((s) => ({
-          id: s.id,
-          setIndex: s.setIndex,
-          reps: s.reps,
-          weightKg: s.weightKg,
-          durationSeconds: s.durationSeconds,
-          rpe: s.rpe,
-        })),
-      }));
+  createExercise: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(2).max(80),
+        pattern: patternSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const [row] = await ctx.db
+        .insert(CustomExercise)
+        .values({ userId: ctx.session.user.id, ...input })
+        .returning({ id: CustomExercise.id });
+      return { id: `${CUSTOM_PREFIX}${row!.id}` };
     }),
 
   /**
-   * Replace one day's work on one exercise. The log UI edits all of an
-   * exercise's slots at once, so a replace is what it actually means — a
-   * per-set upsert would leave deleted slots behind. Runs in a transaction
-   * so a failed insert cannot wipe the previous entry.
+   * Removes one of the athlete's own exercises from the picker. Sets already
+   * logged under it stay in the log — deleting a name must not delete work.
+   */
+  deleteExercise: protectedProcedure
+    .input(z.object({ id: z.string().startsWith(CUSTOM_PREFIX) }))
+    .mutation(async ({ ctx, input }) => {
+      const uuid = z.uuid().safeParse(input.id.slice(CUSTOM_PREFIX.length));
+      if (!uuid.success) throw new TRPCError({ code: "NOT_FOUND" });
+      await ctx.db
+        .delete(CustomExercise)
+        .where(
+          and(
+            eq(CustomExercise.id, uuid.data),
+            eq(CustomExercise.userId, ctx.session.user.id),
+          ),
+        );
+      return { success: true };
+    }),
+
+  /**
+   * One day's session: every logged exercise in log order, then any
+   * `pending` ones the athlete has added but not logged a set for yet. Each
+   * comes with the previous session's sets, which the log pre-fills from,
+   * and the records the day's sets broke.
+   */
+  day: protectedProcedure
+    .input(
+      z.object({
+        date: daySchema,
+        pending: z.array(exerciseIdSchema).max(30).default([]),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const start = new Date(`${input.date}T00:00:00Z`);
+      const end = new Date(`${input.date}T23:59:59.999Z`);
+
+      const [known, todays] = await Promise.all([
+        loadExercises(ctx.db, userId),
+        ctx.db
+          .select()
+          .from(StrengthSet)
+          .where(
+            and(
+              eq(StrengthSet.userId, userId),
+              gte(StrengthSet.performedAt, start),
+              lte(StrengthSet.performedAt, end),
+            ),
+          )
+          .orderBy(asc(StrengthSet.createdAt), asc(StrengthSet.setIndex)),
+      ]);
+
+      const ids = [
+        ...new Set([...todays.map((r) => r.exerciseId), ...input.pending]),
+      ];
+      const earlier =
+        ids.length === 0
+          ? []
+          : await ctx.db
+              .select({
+                exerciseId: StrengthSet.exerciseId,
+                performedAt: StrengthSet.performedAt,
+                reps: StrengthSet.reps,
+                weightKg: StrengthSet.weightKg,
+                durationSeconds: StrengthSet.durationSeconds,
+              })
+              .from(StrengthSet)
+              .where(
+                and(
+                  eq(StrengthSet.userId, userId),
+                  inArray(StrengthSet.exerciseId, ids),
+                  lt(StrengthSet.performedAt, start),
+                ),
+              )
+              .orderBy(asc(StrengthSet.performedAt), asc(StrengthSet.setIndex));
+
+      return ids.map((exerciseId) => {
+        const sets = todays
+          .filter((r) => r.exerciseId === exerciseId)
+          .sort((a, b) => a.setIndex - b.setIndex);
+        const history = earlier.filter((r) => r.exerciseId === exerciseId);
+        const previous = groupSessions(history).at(-1) ?? null;
+        const exercise = known.get(exerciseId);
+        return {
+          exerciseId,
+          name: exercise?.name ?? "Gelöschte Übung",
+          pattern: exercise?.pattern ?? null,
+          sets: sets.map((s) => ({
+            reps: s.reps,
+            weightKg: s.weightKg,
+            durationSeconds: s.durationSeconds,
+            rpe: s.rpe,
+          })),
+          previous,
+          records: detectRecords(history, sets),
+        };
+      });
+    }),
+
+  /**
+   * Replace one day's work on one exercise. The log sends the exercise's
+   * whole set list every time a set is ticked off, so a replace is what it
+   * means — a per-set upsert would leave deleted sets behind. Runs in a
+   * transaction so a failed insert cannot wipe the previous entry.
    */
   logExercise: protectedProcedure
     .input(
@@ -184,37 +359,27 @@ export const strengthRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      requireExercise(await loadExercises(ctx.db, userId), input.exerciseId);
+
       const performedAt = dayToTimestamp(input.date);
       const start = new Date(`${input.date}T00:00:00Z`);
       const end = new Date(`${input.date}T23:59:59.999Z`);
+      const sameExercise = and(
+        eq(StrengthSet.userId, userId),
+        eq(StrengthSet.exerciseId, input.exerciseId),
+      );
 
-      return ctx.db.transaction(async (tx) => {
-        const existing = await tx
-          .select({ id: StrengthSet.id })
-          .from(StrengthSet)
+      await ctx.db.transaction(async (tx) => {
+        await tx
+          .delete(StrengthSet)
           .where(
             and(
-              eq(StrengthSet.userId, userId),
-              eq(StrengthSet.exerciseId, input.exerciseId),
+              sameExercise,
               gte(StrengthSet.performedAt, start),
               lte(StrengthSet.performedAt, end),
             ),
           );
-
-        if (existing.length > 0) {
-          await tx.delete(StrengthSet).where(
-            and(
-              eq(StrengthSet.userId, userId),
-              inArray(
-                StrengthSet.id,
-                existing.map((r) => r.id),
-              ),
-            ),
-          );
-        }
-
-        if (input.sets.length === 0) return { saved: 0 };
-
+        if (input.sets.length === 0) return;
         await tx.insert(StrengthSet).values(
           input.sets.map((set, index) => ({
             userId,
@@ -227,87 +392,359 @@ export const strengthRouter = {
             rpe: set.rpe ?? null,
           })),
         );
-
-        return { saved: input.sets.length };
       });
-    }),
 
-  /**
-   * Per-day progression for one exercise: the heaviest set and the day's
-   * total volume. Enough for a simple chart; no autoregulation.
-   */
-  history: protectedProcedure
-    .input(
-      z.object({
-        exerciseId: exerciseIdSchema,
-        days: z.number().int().min(7).max(730).default(180),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const rows = await ctx.db
+      const history = await ctx.db
         .select({
           performedAt: StrengthSet.performedAt,
           reps: StrengthSet.reps,
           weightKg: StrengthSet.weightKg,
         })
         .from(StrengthSet)
-        .where(
-          and(
-            eq(StrengthSet.userId, ctx.session.user.id),
-            eq(StrengthSet.exerciseId, input.exerciseId),
-            gte(StrengthSet.performedAt, daysAgo(input.days)),
-          ),
-        )
-        .orderBy(asc(StrengthSet.performedAt));
+        .where(and(sameExercise, lt(StrengthSet.performedAt, start)));
+      const records: StrengthRecordKind[] = detectRecords(
+        history,
+        input.sets.map((set) => ({
+          performedAt,
+          reps: set.reps,
+          weightKg: set.weightKg ?? null,
+        })),
+      );
 
-      const byDay = new Map<
-        string,
-        {
-          sets: number;
-          reps: number;
-          topWeightKg: number | null;
-          volumeKg: number;
-        }
-      >();
-      for (const row of rows) {
-        const day = isoDay(row.performedAt);
-        const agg = byDay.get(day) ?? {
-          sets: 0,
-          reps: 0,
-          topWeightKg: null,
-          volumeKg: 0,
-        };
-        agg.sets += 1;
-        agg.reps += row.reps;
-        if (row.weightKg != null) {
-          agg.volumeKg += row.weightKg * row.reps;
-          if (agg.topWeightKg == null || row.weightKg > agg.topWeightKg) {
-            agg.topWeightKg = row.weightKg;
-          }
-        }
-        byDay.set(day, agg);
-      }
-
-      return [...byDay.entries()].map(([date, agg]) => ({ date, ...agg }));
+      return { saved: input.sets.length, records };
     }),
 
-  /** Delete one set. Scoped by user, so a foreign row id resolves to nothing. */
-  deleteSet: protectedProcedure
-    .input(z.object({ id: z.string().uuid() }))
+  /** One exercise over time: every session, and the all-time records. */
+  exercise: protectedProcedure
+    .input(z.object({ exerciseId: exerciseIdSchema }))
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const [known, rows] = await Promise.all([
+        loadExercises(ctx.db, userId),
+        ctx.db
+          .select({
+            performedAt: StrengthSet.performedAt,
+            reps: StrengthSet.reps,
+            weightKg: StrengthSet.weightKg,
+            durationSeconds: StrengthSet.durationSeconds,
+          })
+          .from(StrengthSet)
+          .where(
+            and(
+              eq(StrengthSet.userId, userId),
+              eq(StrengthSet.exerciseId, input.exerciseId),
+            ),
+          )
+          .orderBy(asc(StrengthSet.performedAt), asc(StrengthSet.setIndex)),
+      ]);
+      const exercise = known.get(input.exerciseId);
+
+      return {
+        exerciseId: input.exerciseId,
+        name: exercise?.name ?? "Gelöschte Übung",
+        pattern: exercise?.pattern ?? null,
+        custom: exercise?.custom ?? false,
+        sessions: groupSessions(rows),
+        records: computeRecords(rows),
+      };
+    }),
+
+  /**
+   * The log at a glance: recent sessions, weekly volume, and the records set
+   * along the way.
+   *
+   * ponytail: reads every set the athlete ever logged and replays the records
+   * per exercise. A few thousand rows for one person; cache per exercise if a
+   * log ever outgrows that.
+   */
+  overview: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const [known, rows, pending] = await Promise.all([
+      loadExercises(ctx.db, userId),
+      ctx.db
+        .select({
+          performedAt: StrengthSet.performedAt,
+          exerciseId: StrengthSet.exerciseId,
+          reps: StrengthSet.reps,
+          weightKg: StrengthSet.weightKg,
+        })
+        .from(StrengthSet)
+        .where(eq(StrengthSet.userId, userId))
+        .orderBy(asc(StrengthSet.performedAt)),
+      pendingGarminImports(ctx.db, userId),
+    ]);
+
+    const byExercise = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const bucket = byExercise.get(row.exerciseId) ?? [];
+      bucket.push(row);
+      byExercise.set(row.exerciseId, bucket);
+    }
+
+    const records: {
+      date: string;
+      exerciseId: string;
+      name: string;
+      kinds: StrengthRecordKind[];
+      topWeightKg: number | null;
+      /** Most repetitions in one set — the figure for bodyweight work. */
+      topReps: number;
+    }[] = [];
+    for (const [exerciseId, sets] of byExercise) {
+      const sessions = groupSessions(sets);
+      const seen: typeof sets = [];
+      for (const session of sessions) {
+        const today = sets.filter(
+          (s) => isoDay(s.performedAt) === session.date,
+        );
+        const kinds = detectRecords(seen, today);
+        if (kinds.length > 0) {
+          records.push({
+            date: session.date,
+            exerciseId,
+            name: known.get(exerciseId)?.name ?? "Gelöschte Übung",
+            kinds,
+            topWeightKg: session.topWeightKg,
+            topReps: Math.max(...session.sets.map((s) => s.reps)),
+          });
+        }
+        seen.push(...today);
+      }
+    }
+    records.sort((a, b) => b.date.localeCompare(a.date));
+
+    const days = new Map<
+      string,
+      { exercises: Set<string>; sets: number; volumeKg: number }
+    >();
+    for (const row of rows) {
+      const day = isoDay(row.performedAt);
+      const agg = days.get(day) ?? {
+        exercises: new Set<string>(),
+        sets: 0,
+        volumeKg: 0,
+      };
+      agg.exercises.add(row.exerciseId);
+      agg.sets += 1;
+      agg.volumeKg += (row.weightKg ?? 0) * row.reps;
+      days.set(day, agg);
+    }
+    const sessions = [...days.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([date, agg]) => ({
+        date,
+        exercises: [...agg.exercises].map(
+          (id) => known.get(id)?.name ?? "Gelöschte Übung",
+        ),
+        sets: agg.sets,
+        volumeKg: agg.volumeKg,
+        records: records.filter((r) => r.date === date).length,
+      }));
+
+    // Twelve weeks, oldest first, empty weeks included so the chart shows gaps.
+    const thisWeek = weekStart(isoDay(new Date()));
+    const weeks = Array.from({ length: 12 }, (_, i) => {
+      const start = isoDay(
+        new Date(
+          Date.parse(`${thisWeek}T12:00:00Z`) - (11 - i) * 7 * 86_400_000,
+        ),
+      );
+      const inWeek = sessions.filter((s) => weekStart(s.date) === start);
+      return {
+        weekStart: start,
+        sessions: inWeek.length,
+        sets: inWeek.reduce((sum, s) => sum + s.sets, 0),
+        volumeKg: inWeek.reduce((sum, s) => sum + s.volumeKg, 0),
+      };
+    });
+
+    return {
+      sessions: sessions.slice(0, 30),
+      weeks,
+      records: records.slice(0, 12),
+      totalSessions: sessions.length,
+      garminPending: pending.length,
+    };
+  }),
+
+  routines: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const [known, rows] = await Promise.all([
+      loadExercises(ctx.db, userId),
+      ctx.db
+        .select()
+        .from(StrengthRoutine)
+        .where(eq(StrengthRoutine.userId, userId))
+        .orderBy(asc(StrengthRoutine.createdAt)),
+    ]);
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      exercises: row.exercises.map((e) => ({
+        ...e,
+        name: known.get(e.exerciseId)?.name ?? "Gelöschte Übung",
+      })),
+    }));
+  }),
+
+  /** Create a routine, or overwrite one when `id` is given. */
+  saveRoutine: protectedProcedure
+    .input(
+      z.object({
+        id: z.uuid().optional(),
+        name: z.string().trim().min(1).max(80),
+        exercises: z
+          .array(
+            z.object({
+              exerciseId: exerciseIdSchema,
+              sets: z.number().int().min(1).max(MAX_SETS_PER_EXERCISE),
+            }),
+          )
+          .min(1)
+          .max(30),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
-      const deleted = await ctx.db
-        .delete(StrengthSet)
+      const userId = ctx.session.user.id;
+      const known = await loadExercises(ctx.db, userId);
+      for (const e of input.exercises) requireExercise(known, e.exerciseId);
+
+      if (input.id) {
+        const updated = await ctx.db
+          .update(StrengthRoutine)
+          .set({ name: input.name, exercises: input.exercises })
+          .where(
+            and(
+              eq(StrengthRoutine.id, input.id),
+              eq(StrengthRoutine.userId, userId),
+            ),
+          )
+          .returning({ id: StrengthRoutine.id });
+        if (updated.length === 0) throw new TRPCError({ code: "NOT_FOUND" });
+        return { id: input.id };
+      }
+      const [row] = await ctx.db
+        .insert(StrengthRoutine)
+        .values({ userId, name: input.name, exercises: input.exercises })
+        .returning({ id: StrengthRoutine.id });
+      return { id: row!.id };
+    }),
+
+  deleteRoutine: protectedProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db
+        .delete(StrengthRoutine)
         .where(
           and(
-            eq(StrengthSet.id, input.id),
-            eq(StrengthSet.userId, ctx.session.user.id),
+            eq(StrengthRoutine.id, input.id),
+            eq(StrengthRoutine.userId, ctx.session.user.id),
           ),
-        )
-        .returning({ id: StrengthSet.id });
-
-      if (deleted.length === 0) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Set not found" });
-      }
+        );
       return { success: true };
     }),
+
+  /**
+   * Copy the sets a Garmin watch recorded into the log. Only activities that
+   * have not been imported before are touched, so running it twice is safe
+   * and sets the athlete corrected afterwards are never overwritten.
+   */
+  importGarmin: protectedProcedure.mutation(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const [pending, known, profile] = await Promise.all([
+      pendingGarminImports(ctx.db, userId),
+      loadExercises(ctx.db, userId),
+      ctx.db.query.Profile.findFirst({
+        where: eq(Profile.userId, userId),
+        columns: { timezone: true },
+      }),
+    ]);
+    const timezone = resolveTimezone(profile?.timezone);
+    const customByName = new Map(
+      [...known.values()]
+        .filter((e) => e.custom)
+        .map((e) => [e.name.toLowerCase(), e.id]),
+    );
+
+    let imported = 0;
+    for (const activity of pending) {
+      const sets = mapGarminSets(activity.payload);
+      if (sets.length === 0) continue;
+
+      // Filed under the athlete's calendar day, like sets typed in by hand.
+      const performedAt = dayToTimestamp(
+        dayInTimezone(activity.startedAt, timezone),
+      );
+      const counters = new Map<string, number>();
+      const values = [];
+      for (const set of sets) {
+        let exerciseId = set.exerciseId;
+        if (!exerciseId) {
+          exerciseId = customByName.get(set.name.toLowerCase()) ?? null;
+          if (!exerciseId) {
+            const [row] = await ctx.db
+              .insert(CustomExercise)
+              .values({ userId, name: set.name, pattern: null })
+              .returning({ id: CustomExercise.id });
+            exerciseId = `${CUSTOM_PREFIX}${row!.id}`;
+            customByName.set(set.name.toLowerCase(), exerciseId);
+          }
+        }
+        const setIndex = (counters.get(exerciseId) ?? 0) + 1;
+        if (setIndex > MAX_SETS_PER_EXERCISE) continue;
+        counters.set(exerciseId, setIndex);
+        values.push({
+          userId,
+          performedAt,
+          exerciseId,
+          setIndex,
+          reps: set.reps,
+          weightKg: set.weightKg,
+          durationSeconds: set.durationSeconds,
+          garminActivityId: activity.garminActivityId,
+        });
+      }
+      if (values.length === 0) continue;
+      await ctx.db.insert(StrengthSet).values(values);
+      imported += values.length;
+    }
+
+    return { sessions: pending.length, sets: imported };
+  }),
 } satisfies TRPCRouterRecord;
+
+/** Garmin activities that carry recorded sets and are not in the log yet. */
+async function pendingGarminImports(db: typeof Database, userId: string) {
+  const [raw, done] = await Promise.all([
+    db
+      .select({
+        garminActivityId: GarminRaw.scopeKey,
+        payload: GarminRaw.payload,
+        startedAt: Activity.startedAt,
+      })
+      .from(GarminRaw)
+      .innerJoin(
+        Activity,
+        and(
+          eq(Activity.garminActivityId, GarminRaw.scopeKey),
+          eq(Activity.userId, userId),
+        ),
+      )
+      .where(
+        and(
+          eq(GarminRaw.userId, userId),
+          eq(GarminRaw.endpoint, "activity_exercise_sets"),
+        ),
+      )
+      .orderBy(desc(Activity.startedAt)),
+    db
+      .selectDistinct({ garminActivityId: StrengthSet.garminActivityId })
+      .from(StrengthSet)
+      .where(eq(StrengthSet.userId, userId)),
+  ]);
+  const imported = new Set(done.map((d) => d.garminActivityId));
+  return raw.filter(
+    (r) =>
+      !imported.has(r.garminActivityId) && mapGarminSets(r.payload).length > 0,
+  );
+}

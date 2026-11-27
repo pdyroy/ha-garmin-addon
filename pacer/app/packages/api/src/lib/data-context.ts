@@ -2,12 +2,17 @@
 // Build a structured text summary of the athlete's Garmin data for the LLM.
 // ---------------------------------------------------------------------------
 
-import type { DailyMetricInput, HrvRhrDailyPoint } from "@acme/engine";
-import { and, desc, eq, gte, inArray } from "@acme/db";
+import type {
+  DailyMetricInput,
+  HrvRhrDailyPoint,
+  MovementPattern,
+} from "@acme/engine";
+import { and, desc, eq, gte, inArray, sql } from "@acme/db";
 import {
   Activity,
   AdvancedMetric,
   AthleteBaseline,
+  CustomExercise,
   DailyMetric,
   GarminRaw,
   Intervention,
@@ -381,8 +386,16 @@ export async function buildDataContext(
         exerciseId: StrengthSet.exerciseId,
         reps: StrengthSet.reps,
         weightKg: StrengthSet.weightKg,
+        // Set for the athlete's own exercises, which the catalogue in
+        // @acme/engine cannot name or classify.
+        customName: CustomExercise.name,
+        customPattern: CustomExercise.pattern,
       })
       .from(StrengthSet)
+      .leftJoin(
+        CustomExercise,
+        sql`'custom-' || ${CustomExercise.id}::text = ${StrengthSet.exerciseId}`,
+      )
       .where(
         and(
           eq(StrengthSet.userId, userId),
@@ -394,6 +407,8 @@ export async function buildDataContext(
         exerciseId: string;
         reps: number;
         weightKg: number | null;
+        customName: string | null;
+        customPattern: string | null;
       }[]
     >,
   ]);
@@ -868,10 +883,17 @@ export async function buildDataContext(
   // exactly the shape of gap it would otherwise fill with invention.
   {
     const STRENGTH_WINDOW_DAYS = 14;
-    const coverage = computeCoverage(strengthSets, {
-      windowDays: STRENGTH_WINDOW_DAYS,
-      staleAfterDays: 10,
-    });
+    const coverage = computeCoverage(
+      strengthSets.map((set) =>
+        set.customName == null
+          ? set
+          : { ...set, pattern: set.customPattern as MovementPattern | null },
+      ),
+      {
+        windowDays: STRENGTH_WINDOW_DAYS,
+        staleAfterDays: 10,
+      },
+    );
     const garminStrengthSessions = humanizedActivities10.filter((a) =>
       (a.sportType ?? "").toLowerCase().includes("strength"),
     ).length;
@@ -933,7 +955,10 @@ export async function buildDataContext(
       // Heaviest working set per exercise, so load questions have something
       // concrete to quote instead of the coach estimating a weight.
       const windowStartMs = Date.parse(`${coverage.windowStart}T00:00:00Z`);
-      const best = new Map<string, { weightKg: number; reps: number }>();
+      const best = new Map<
+        string,
+        { weightKg: number; reps: number; name: string }
+      >();
       for (const logged of strengthSets) {
         if (logged.weightKg == null) continue;
         if (logged.performedAt.getTime() < windowStartMs) continue;
@@ -942,16 +967,21 @@ export async function buildDataContext(
           best.set(logged.exerciseId, {
             weightKg: logged.weightKg,
             reps: logged.reps,
+            name:
+              findExercise(logged.exerciseId)?.name ??
+              logged.customName ??
+              logged.exerciseId,
           });
         }
       }
       if (best.size > 0) {
         lines.push("- Heaviest logged set per exercise (in window):");
-        for (const [exerciseId, entry] of [...best.entries()].sort(
-          (a, b) => b[1].weightKg - a[1].weightKg,
+        for (const entry of [...best.values()].sort(
+          (a, b) => b.weightKg - a.weightKg,
         )) {
-          const name = findExercise(exerciseId)?.name ?? exerciseId;
-          lines.push(`  - ${name}: ${entry.weightKg}kg x ${entry.reps} reps`);
+          lines.push(
+            `  - ${entry.name}: ${entry.weightKg}kg x ${entry.reps} reps`,
+          );
         }
       }
       sections.push(lines.join("\n"));

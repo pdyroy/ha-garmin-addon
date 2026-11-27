@@ -16,6 +16,8 @@ import {
   getReadinessZone,
 } from "@acme/engine";
 
+import type { RangeDirection } from "../lib/normal-range";
+import { assessAgainstRange } from "../lib/normal-range";
 import { localIsoDay } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 import { aggregateDailyLoads } from "./analytics";
@@ -248,7 +250,157 @@ function defaultZoneExplanation(zone: string | null): string {
   }
 }
 
+/** Days of history the normal ranges are drawn from. */
+const RANGE_DAYS = 28;
+
+/** The measurements the daily findings table reports, in display order. */
+const FINDING_METRICS: {
+  key: string;
+  label: string;
+  unit: string;
+  digits: number;
+  direction: RangeDirection;
+  read: (m: typeof DailyMetric.$inferSelect) => number | null;
+}[] = [
+  {
+    key: "hrv",
+    label: "HRV",
+    unit: "ms",
+    digits: 0,
+    direction: "higherIsBetter",
+    read: (m) => m.hrv,
+  },
+  {
+    key: "restingHr",
+    label: "Ruhepuls",
+    unit: "bpm",
+    digits: 0,
+    direction: "lowerIsBetter",
+    read: (m) => m.restingHr,
+  },
+  {
+    key: "sleep",
+    label: "Schlafdauer",
+    unit: "h",
+    digits: 1,
+    direction: "higherIsBetter",
+    read: (m) =>
+      m.totalSleepMinutes != null ? m.totalSleepMinutes / 60 : null,
+  },
+  {
+    key: "sleepScore",
+    label: "Schlafwert",
+    unit: "",
+    digits: 0,
+    direction: "higherIsBetter",
+    read: (m) => m.sleepScore,
+  },
+  {
+    key: "stress",
+    label: "Stress",
+    unit: "",
+    digits: 0,
+    direction: "lowerIsBetter",
+    read: (m) => m.stressScore,
+  },
+  {
+    key: "respiration",
+    label: "Atemfrequenz",
+    unit: "/min",
+    digits: 1,
+    direction: "neutral",
+    read: (m) => m.respirationRate,
+  },
+  {
+    key: "spo2",
+    label: "SpO₂",
+    unit: "%",
+    digits: 0,
+    direction: "higherIsBetter",
+    read: (m) => m.spo2,
+  },
+  {
+    key: "skinTemp",
+    label: "Hauttemperatur",
+    unit: "°C",
+    digits: 1,
+    direction: "neutral",
+    read: (m) => m.skinTemp,
+  },
+];
+
 export const readinessRouter = {
+  /**
+   * Today's measurements, each against the athlete's own normal range of the
+   * preceding four weeks. A metric the watch does not record is left out.
+   */
+  getFindings: protectedProcedure.query(async ({ ctx }) => {
+    const today = localIsoDay(0);
+    const userId = ctx.session.user.id;
+    const [rows, scores] = await Promise.all([
+      ctx.db.query.DailyMetric.findMany({
+        where: and(
+          eq(DailyMetric.userId, userId),
+          gte(DailyMetric.date, localIsoDay(RANGE_DAYS)),
+        ),
+        orderBy: desc(DailyMetric.date),
+      }),
+      ctx.db.query.ReadinessScore.findMany({
+        where: and(
+          eq(ReadinessScore.userId, userId),
+          gte(ReadinessScore.date, localIsoDay(RANGE_DAYS)),
+        ),
+        columns: { date: true, score: true },
+      }),
+    ]);
+    // Where the readiness score itself usually sits, so today's can be read
+    // against it like every other value. The reference value is irrelevant:
+    // only the range is used.
+    const usualReadiness = assessAgainstRange(
+      0,
+      scores.filter((s) => s.date < today).map((s) => s.score),
+      "higherIsBetter",
+    ).range;
+
+    // Last night's data may not have synced yet; yesterday's row is still
+    // worth showing as long as the table says which day it is from.
+    const current = rows.find((r) => r.date <= today);
+    if (!current || current.date < localIsoDay(1)) {
+      return { date: null, findings: [], outside: 0, usualReadiness };
+    }
+    const history = rows.filter((r) => r.date < current.date);
+
+    const findings = FINDING_METRICS.flatMap((metric) => {
+      const value = metric.read(current);
+      if (value == null) return [];
+      const past = history.flatMap((r) => {
+        const v = metric.read(r);
+        return v == null ? [] : [v];
+      });
+      return [
+        {
+          key: metric.key,
+          label: metric.label,
+          unit: metric.unit,
+          digits: metric.digits,
+          ...assessAgainstRange(value, past, metric.direction),
+          // The scale the range bar is drawn on: everything seen recently.
+          scale: {
+            min: Math.min(value, ...past),
+            max: Math.max(value, ...past),
+          },
+        },
+      ];
+    });
+
+    return {
+      date: current.date,
+      findings,
+      outside: findings.filter((f) => f.deviation !== "none").length,
+      usualReadiness,
+    };
+  }),
+
   getToday: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
     const today = localIsoDay(0);
