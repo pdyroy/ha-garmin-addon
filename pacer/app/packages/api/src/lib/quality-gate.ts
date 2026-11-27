@@ -54,8 +54,16 @@ const LABELLED_NUMBER = new RegExp(
   "gi",
 );
 
+/**
+ * The coach answers in German, so "116,7" is a decimal. Only commas that sit
+ * in front of groups of three digits ("1,234") are thousands separators.
+ */
 function parseNum(raw: string): number {
-  return Number(raw.replace(/,/g, ""));
+  return Number(
+    /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)
+      ? raw.replace(/,/g, "")
+      : raw.replace(",", "."),
+  );
 }
 
 function normUnit(u: string): string {

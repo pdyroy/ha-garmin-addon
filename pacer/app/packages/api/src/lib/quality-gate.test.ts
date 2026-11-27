@@ -32,6 +32,20 @@ describe("extractNumericClaims", () => {
     expect(pct?.value).toBe(30);
   });
 
+  it("reads a German decimal comma as a decimal", () => {
+    const claims = extractNumericClaims(
+      "Dein e1RM liegt bei 116,7 kg, verbrannt hast du 1,234 kcal.",
+    );
+    expect(claims.find((c) => c.unit === "kg")?.value).toBe(116.7);
+    expect(claims.find((c) => c.unit === "kcal")?.value).toBe(1234);
+    expect(
+      evaluateResponseQuality(
+        "Dein e1RM liegt bei 116,7 kg.",
+        "- Kniebeuge: best e1RM 116.7kg from 100kg x 5",
+      ).confidence,
+    ).toBe("high");
+  });
+
   it("ignores the markdown disclaimer block", () => {
     const claims = extractNumericClaims(
       "Dein Lauf war 30km.\n\n---\n*Disclaimer: 999 km*",
