@@ -152,6 +152,7 @@ export function DashboardHome({ userId }: { userId: string }) {
             <PlannedWorkout
               id={w?.id as string | undefined}
               title={(w?.title as string | undefined) ?? null}
+              sportType={(w?.sportType as string | undefined) ?? null}
               targetHrZoneLow={
                 (w?.targetHrZoneLow as number | undefined) ?? null
               }

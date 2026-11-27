@@ -9,6 +9,7 @@ import { IngressLink as Link } from "./ingress-link";
 interface PlannedWorkoutProps {
   id?: string;
   title: string | null;
+  sportType: string | null;
   targetHrZoneLow: number | null;
   targetHrZoneHigh: number | null;
   onAdjust: (direction: "harder" | "easier") => void;
@@ -23,11 +24,14 @@ interface PlannedWorkoutProps {
 export function PlannedWorkout({
   id,
   title,
+  sportType,
   targetHrZoneLow,
   targetHrZoneHigh,
   onAdjust,
 }: PlannedWorkoutProps) {
-  if (!title || title.toLowerCase().includes("rest")) return null;
+  // Nothing to adjust on a rest day (the engine's sportType, see
+  // getRestRecommendation), and nothing to show without a plan.
+  if (!title || sportType === "rest") return null;
 
   // The duration is the recommendation's to state, once, above; this line
   // adds only what the plan knows on top of it.
