@@ -1,5 +1,49 @@
 # Changelog
 
+## 3.1.0
+
+Your numbers next to other people's, each against a named reference group.
+
+### Added
+
+- **Vergleich mit der Bevölkerung** for resting heart rate (Vitalwerte),
+  overnight HRV (HRV) and sleep duration (Schlaf): your 30-day mean as a
+  percentile of a published reference group, drawn against the middle half
+  of that group. A card appears from 14 days of data and needs your age in
+  the profile. Each one names its source and what limits it:
+  - Resting heart rate: the Fenland Study (Gonzales et al., PLoS One 2023),
+    10,865 adults from English GP lists, measured as the daily minimum like
+    the watch does. By sex, not by age.
+  - Overnight HRV: 21,604 wearable users by age and sex (Grosicki et al.,
+    Am J Physiol Heart Circ Physiol 2026), nightly RMSSD as a seven-day
+    mean. A fitter group than the general population.
+  - Sleep duration: 116,879 users of a sleep sensor (Scott et al., Sleep
+    2025), all adults together. The coarsest of the three — read it to
+    about ten points.
+- A percentile for VO2max on the Fitness page, by age and sex, next to the
+  fitness age and read from the same table.
+- The coach is given the same four percentiles with their reference groups,
+  and told to name the group and to treat a percentile as a position, not a
+  verdict.
+
+### Changed
+
+- **Fitness age is now read from the FRIEND registry** (Kaminsky et al.,
+  Mayo Clin Proc 2015: 7783 measured treadmill tests, the table ACSM's
+  guidelines reprint) instead of the Norwegian HUNT3 cohort, whose healthy
+  volunteers made an average athlete look decades older. Expect a lower
+  fitness age than before. `sensor.pacer_fitness_age` changes with it, and
+  its attribute `population_mean_vo2max` is now `reference_median_vo2max` —
+  adjust automations that read it.
+
+### Fixed
+
+- The Fitness page could call a VO2max "Sehr gut" and, one card further
+  down, 23 years older than its owner. The rating came from a hard-coded
+  table that assumed a man of 30 to 39 for everyone, the "beste 30 %" from
+  an invented mapping, the age from a third reference, and the coach used a
+  fourth. All of them now come from one table.
+
 ## 3.0.0
 
 A lifting log worth using, a real analysis of every run, and a new look.
