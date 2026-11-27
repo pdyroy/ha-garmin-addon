@@ -41,9 +41,11 @@ describe("exercise reference data", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("groups every exercise under exactly one pattern", () => {
+  it("groups every exercise that has a pattern under exactly one", () => {
     const grouped = MOVEMENT_PATTERNS.flatMap((p) => exercisesForPattern(p));
-    expect(grouped).toHaveLength(EXERCISES.length);
+    expect(grouped).toHaveLength(
+      EXERCISES.filter((e) => e.pattern !== null).length,
+    );
   });
 });
 

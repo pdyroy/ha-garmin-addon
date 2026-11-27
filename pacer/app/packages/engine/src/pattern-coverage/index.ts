@@ -34,11 +34,8 @@ import { findExercise, MOVEMENT_PATTERNS, PATTERN_LABELS } from "./exercises";
 
 export * from "./exercises";
 
-/**
- * Set slots offered per exercise per day. The router bounds its input with
- * this and the log form draws this many rows, so it lives in one place.
- */
-export const MAX_SETS_PER_EXERCISE = 7;
+/** Upper bound on sets per exercise per day; the router enforces it. */
+export const MAX_SETS_PER_EXERCISE = 15;
 
 /**
  * One logged set. Structural, so a database row with weight, reps and RPE on
@@ -49,6 +46,11 @@ export interface LoggedSetInput {
   performedAt: Date | string;
   /** Slug from EXERCISES. An unknown id is counted as unclassified. */
   exerciseId: string;
+  /**
+   * Pattern of an exercise that is not in EXERCISES — the athlete's own.
+   * Takes precedence when present; null means "no pattern", same as unknown.
+   */
+  pattern?: MovementPattern | null;
 }
 
 export interface PatternCoverage {
@@ -149,7 +151,10 @@ export function computeCoverage(
     const inWindow = day >= windowStart;
     if (inWindow) trainingDays.add(day);
 
-    const pattern = findExercise(set.exerciseId)?.pattern;
+    const pattern =
+      set.pattern !== undefined
+        ? set.pattern
+        : findExercise(set.exerciseId)?.pattern;
     if (!pattern) {
       if (inWindow) unclassifiedSets += 1;
       continue;

@@ -253,3 +253,35 @@ export type {
   CoverageResult,
   CoverageOptions,
 } from "./pattern-coverage";
+
+// Strength records — best weight, estimated 1RM, repetitions and session
+// volume per exercise (Epley 1985; LeSuer 1997)
+export {
+  computeRecords,
+  detectRecords,
+  estimate1Rm,
+  groupSessions,
+  MAX_E1RM_REPS,
+} from "./strength-records";
+export type {
+  StrengthRecordKind,
+  StrengthRecords,
+  StrengthSession,
+  StrengthSetInput,
+} from "./strength-records";
+
+// Run analysis — kilometre splits, grade-adjusted pace, decoupling and best
+// efforts from the recorded stream (Minetti 2002; Friel 2016)
+export {
+  analyzeRun,
+  bestEfforts,
+  gradeFactor,
+  trackFromLaps,
+  BEST_EFFORT_DISTANCES,
+} from "./run-analysis";
+export type {
+  BestEffort,
+  RunAnalysis,
+  RunSample,
+  RunSplit,
+} from "./run-analysis";

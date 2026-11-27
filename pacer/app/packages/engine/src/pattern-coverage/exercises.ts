@@ -16,7 +16,8 @@
  *
  * This is reference data, not user data: it lives in code rather than in a
  * table so there is no seed step and no migration when the list grows.
- * A user-defined exercise needs a table; nobody has asked for one yet.
+ * Exercises the athlete adds themselves live in the `custom_exercise` table
+ * and reach coverage through the `pattern` carried on each logged set.
  */
 
 /** The nine movement patterns coverage is tracked against. */
@@ -63,7 +64,12 @@ export interface Exercise {
   /** Stable slug. Stored on every logged set — never renumber these. */
   id: string;
   name: string;
-  pattern: MovementPattern;
+  /**
+   * Null for isolation and accessory work (curls, calf raises): it is logged
+   * and gets records like everything else, but loads no movement pattern, so
+   * coverage reports it as unclassified instead of crediting a tile.
+   */
+  pattern: MovementPattern | null;
   /** Every piece of kit the movement can be done with, for plan filtering. */
   equipment: Equipment[];
   /** Loaded one side at a time, so it also trains resisting the asymmetry. */
@@ -365,6 +371,192 @@ export const EXERCISES: Exercise[] = [
     id: "dead-bug",
     name: "Dead Bug",
     pattern: "rotation",
+    equipment: ["bodyweight"],
+    unilateral: false,
+  },
+
+  // --- added with the v3 log: more variants of the nine patterns -------------
+  {
+    id: "hack-squat",
+    name: "Hackenschmidt-Kniebeuge",
+    pattern: "squat",
+    equipment: ["machine"],
+    unilateral: false,
+  },
+  {
+    id: "sumo-deadlift",
+    name: "Sumo-Kreuzheben",
+    pattern: "hinge",
+    equipment: ["barbell"],
+    unilateral: false,
+  },
+  {
+    id: "trap-bar-deadlift",
+    name: "Kreuzheben mit Trap Bar",
+    pattern: "hinge",
+    equipment: ["barbell"],
+    unilateral: false,
+  },
+  {
+    id: "good-morning",
+    name: "Good Morning",
+    pattern: "hinge",
+    equipment: ["barbell"],
+    unilateral: false,
+  },
+  {
+    id: "back-extension",
+    name: "Rückenstrecken",
+    pattern: "hinge",
+    equipment: ["bodyweight", "machine"],
+    unilateral: false,
+  },
+  {
+    id: "incline-bench-press",
+    name: "Schrägbankdrücken",
+    pattern: "push_horizontal",
+    equipment: ["barbell", "dumbbell"],
+    unilateral: false,
+  },
+  {
+    id: "dip",
+    name: "Dips",
+    pattern: "push_horizontal",
+    equipment: ["bodyweight"],
+    unilateral: false,
+  },
+  {
+    id: "t-bar-row",
+    name: "T-Bar-Rudern",
+    pattern: "pull_horizontal",
+    equipment: ["barbell", "machine"],
+    unilateral: false,
+  },
+  {
+    id: "machine-row",
+    name: "Rudermaschine (Kraft)",
+    pattern: "pull_horizontal",
+    equipment: ["machine"],
+    unilateral: false,
+  },
+  {
+    id: "face-pull",
+    name: "Face Pull",
+    pattern: "pull_horizontal",
+    equipment: ["cable", "band"],
+    unilateral: false,
+  },
+  {
+    id: "plank",
+    name: "Unterarmstütz",
+    pattern: "rotation",
+    equipment: ["bodyweight"],
+    unilateral: false,
+  },
+
+  // --- isolation / accessory: logged, but no movement pattern --------------
+  {
+    id: "biceps-curl",
+    name: "Bizepscurl",
+    pattern: null,
+    equipment: ["dumbbell", "barbell", "cable"],
+    unilateral: false,
+  },
+  {
+    id: "hammer-curl",
+    name: "Hammercurl",
+    pattern: null,
+    equipment: ["dumbbell"],
+    unilateral: false,
+  },
+  {
+    id: "triceps-pushdown",
+    name: "Trizepsdrücken am Kabel",
+    pattern: null,
+    equipment: ["cable", "band"],
+    unilateral: false,
+  },
+  {
+    id: "skull-crusher",
+    name: "Stirndrücken",
+    pattern: null,
+    equipment: ["barbell", "dumbbell"],
+    unilateral: false,
+  },
+  {
+    id: "lateral-raise",
+    name: "Seitheben",
+    pattern: null,
+    equipment: ["dumbbell", "cable"],
+    unilateral: false,
+  },
+  {
+    id: "rear-delt-fly",
+    name: "Reverse Fly",
+    pattern: null,
+    equipment: ["dumbbell", "cable", "machine"],
+    unilateral: false,
+  },
+  {
+    id: "chest-fly",
+    name: "Fliegende",
+    pattern: null,
+    equipment: ["dumbbell", "cable", "machine"],
+    unilateral: false,
+  },
+  {
+    id: "shrug",
+    name: "Schulterheben",
+    pattern: null,
+    equipment: ["barbell", "dumbbell"],
+    unilateral: false,
+  },
+  {
+    id: "leg-extension",
+    name: "Beinstrecker",
+    pattern: null,
+    equipment: ["machine"],
+    unilateral: false,
+  },
+  {
+    id: "leg-curl",
+    name: "Beinbeuger",
+    pattern: null,
+    equipment: ["machine"],
+    unilateral: false,
+  },
+  {
+    id: "calf-raise",
+    name: "Wadenheben",
+    pattern: null,
+    equipment: ["machine", "dumbbell", "bodyweight"],
+    unilateral: false,
+  },
+  {
+    id: "hip-abduction",
+    name: "Abduktion",
+    pattern: null,
+    equipment: ["machine", "band"],
+    unilateral: false,
+  },
+  {
+    id: "crunch",
+    name: "Crunch",
+    pattern: null,
+    equipment: ["bodyweight", "cable", "machine"],
+    unilateral: false,
+  },
+  {
+    id: "hanging-leg-raise",
+    name: "Beinheben im Hang",
+    pattern: null,
+    equipment: ["bodyweight"],
+    unilateral: false,
+  },
+  {
+    id: "ab-wheel",
+    name: "Ab Wheel",
+    pattern: null,
     equipment: ["bodyweight"],
     unilateral: false,
   },
