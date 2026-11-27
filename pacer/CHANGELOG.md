@@ -66,9 +66,13 @@ A lifting log worth using, a real analysis of every run, and a new look.
 
 ### Notes
 
-- Two new tables (`custom_exercise`, `strength_routine`) and one new column
+- Three new tables (`custom_exercise`, `strength_routine`,
+  `garmin_strength_import`) and one new column
   (`strength_set.garmin_activity_id`) are created on the first boot. Existing
   strength sets are kept as they are.
+- The fastest stretches inside a run are timed on the clock: a recovery spent
+  standing inside the stretch counts. Pace, splits and decoupling still leave
+  pauses out.
 - Best times on the Laufen page are read from lap boundaries, so they are
   exact to the kilometre with 1 km auto-laps and conservative in between.
 - The Garmin exercise mapping is written against Garmin's published names,
