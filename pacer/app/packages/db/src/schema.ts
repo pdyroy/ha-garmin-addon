@@ -336,8 +336,9 @@ export const StrengthSet = pgTable(
     /** Borg CR10 rating of perceived exertion, 1-10. Optional. */
     rpe: t.doublePrecision(),
     /**
-     * Set when the row was imported from a Garmin strength activity rather
-     * than typed in: the import skips activities that already have rows.
+     * Where an imported row came from. Provenance only: it is gone once the
+     * athlete edits that exercise, so whether an activity has been imported
+     * is recorded in `garmin_strength_import`, not here.
      */
     garminActivityId: t.varchar({ length: 100 }),
     createdAt: t.timestamp().defaultNow().notNull(),
@@ -381,6 +382,27 @@ export const CustomExercise = pgTable(
     createdAt: t.timestamp().defaultNow().notNull(),
   }),
   (table) => [index("custom_exercise_user_idx").on(table.userId)],
+);
+
+/**
+ * Garmin strength activities whose sets were copied into the log. A row
+ * stays when the athlete corrects or deletes the copied sets — otherwise the
+ * activity would be offered for import again and its sets would come back.
+ */
+export const GarminStrengthImport = pgTable(
+  "garmin_strength_import",
+  (t) => ({
+    id: t.uuid().notNull().primaryKey().defaultRandom(),
+    userId: t.text().notNull(),
+    garminActivityId: t.varchar({ length: 100 }).notNull(),
+    createdAt: t.timestamp().defaultNow().notNull(),
+  }),
+  (table) => [
+    uniqueIndex("garmin_strength_import_user_activity_unique").on(
+      table.userId,
+      table.garminActivityId,
+    ),
+  ],
 );
 
 /** A session template: which exercises, and how many sets of each. */

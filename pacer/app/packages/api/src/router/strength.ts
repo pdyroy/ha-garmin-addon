@@ -9,6 +9,7 @@ import {
   Activity,
   CustomExercise,
   GarminRaw,
+  GarminStrengthImport,
   Profile,
   StrengthRoutine,
   StrengthSet,
@@ -24,7 +25,13 @@ import {
 } from "@acme/engine";
 
 import { mapGarminSets } from "../lib/garmin-strength";
-import { dayInTimezone, resolveTimezone } from "../lib/timezone";
+import {
+  dayInTimezone,
+  localIsoDay,
+  resolveTimezone,
+  shiftIsoDay,
+  weekStartOf,
+} from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 // ---------------------------------------------------------------------------
@@ -96,13 +103,6 @@ function requireExercise(
     throw new TRPCError({ code: "BAD_REQUEST", message: "Unbekannte Übung" });
   }
   return exercise;
-}
-
-/** Monday of the week a YYYY-MM-DD day falls in. */
-function weekStart(day: string): string {
-  const d = new Date(`${day}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return isoDay(d);
 }
 
 /**
@@ -359,8 +359,6 @@ export const strengthRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      requireExercise(await loadExercises(ctx.db, userId), input.exerciseId);
-
       const performedAt = dayToTimestamp(input.date);
       const start = new Date(`${input.date}T00:00:00Z`);
       const end = new Date(`${input.date}T23:59:59.999Z`);
@@ -368,6 +366,19 @@ export const strengthRouter = {
         eq(StrengthSet.userId, userId),
         eq(StrengthSet.exerciseId, input.exerciseId),
       );
+
+      // An id is accepted when it names an exercise — or when the athlete
+      // already has sets under it. Deleting a custom exercise keeps its sets,
+      // and those must stay correctable and removable.
+      const known = await loadExercises(ctx.db, userId);
+      if (!known.has(input.exerciseId)) {
+        const [logged] = await ctx.db
+          .select({ id: StrengthSet.id })
+          .from(StrengthSet)
+          .where(sameExercise)
+          .limit(1);
+        if (!logged) requireExercise(known, input.exerciseId);
+      }
 
       await ctx.db.transaction(async (tx) => {
         await tx
@@ -459,7 +470,7 @@ export const strengthRouter = {
    */
   overview: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const [known, rows, pending] = await Promise.all([
+    const [known, rows, pending, profile] = await Promise.all([
       loadExercises(ctx.db, userId),
       ctx.db
         .select({
@@ -472,6 +483,10 @@ export const strengthRouter = {
         .where(eq(StrengthSet.userId, userId))
         .orderBy(asc(StrengthSet.performedAt)),
       pendingGarminImports(ctx.db, userId),
+      ctx.db.query.Profile.findFirst({
+        where: eq(Profile.userId, userId),
+        columns: { timezone: true },
+      }),
     ]);
 
     const byExercise = new Map<string, typeof rows>();
@@ -542,14 +557,11 @@ export const strengthRouter = {
       }));
 
     // Twelve weeks, oldest first, empty weeks included so the chart shows gaps.
-    const thisWeek = weekStart(isoDay(new Date()));
+    // "This week" is the athlete's, not the server's UTC one.
+    const thisWeek = weekStartOf(localIsoDay(0, profile?.timezone));
     const weeks = Array.from({ length: 12 }, (_, i) => {
-      const start = isoDay(
-        new Date(
-          Date.parse(`${thisWeek}T12:00:00Z`) - (11 - i) * 7 * 86_400_000,
-        ),
-      );
-      const inWeek = sessions.filter((s) => weekStart(s.date) === start);
+      const start = shiftIsoDay(thisWeek, -(11 - i) * 7);
+      const inWeek = sessions.filter((s) => weekStartOf(s.date) === start);
       return {
         weekStart: start,
         sessions: inWeek.length,
@@ -577,14 +589,17 @@ export const strengthRouter = {
         .where(eq(StrengthRoutine.userId, userId))
         .orderBy(asc(StrengthRoutine.createdAt)),
     ]);
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      exercises: row.exercises.map((e) => ({
-        ...e,
-        name: known.get(e.exerciseId)?.name ?? "Gelöschte Übung",
-      })),
-    }));
+    // An exercise deleted since the routine was saved drops out of it.
+    return rows
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        exercises: row.exercises.flatMap((e) => {
+          const exercise = known.get(e.exerciseId);
+          return exercise ? [{ ...e, name: exercise.name }] : [];
+        }),
+      }))
+      .filter((routine) => routine.exercises.length > 0);
   }),
 
   /** Create a routine, or overwrite one when `id` is given. */
@@ -607,12 +622,20 @@ export const strengthRouter = {
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const known = await loadExercises(ctx.db, userId);
-      for (const e of input.exercises) requireExercise(known, e.exerciseId);
+      // A day can still hold sets of a deleted exercise; saving that day as
+      // a routine keeps the rest instead of failing on it.
+      const exercises = input.exercises.filter((e) => known.has(e.exerciseId));
+      if (exercises.length === 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Unbekannte Übung",
+        });
+      }
 
       if (input.id) {
         const updated = await ctx.db
           .update(StrengthRoutine)
-          .set({ name: input.name, exercises: input.exercises })
+          .set({ name: input.name, exercises })
           .where(
             and(
               eq(StrengthRoutine.id, input.id),
@@ -625,7 +648,7 @@ export const strengthRouter = {
       }
       const [row] = await ctx.db
         .insert(StrengthRoutine)
-        .values({ userId, name: input.name, exercises: input.exercises })
+        .values({ userId, name: input.name, exercises })
         .returning({ id: StrengthRoutine.id });
       return { id: row!.id };
     }),
@@ -645,9 +668,10 @@ export const strengthRouter = {
     }),
 
   /**
-   * Copy the sets a Garmin watch recorded into the log. Only activities that
-   * have not been imported before are touched, so running it twice is safe
-   * and sets the athlete corrected afterwards are never overwritten.
+   * Copy the sets a Garmin watch recorded into the log. Every activity is
+   * imported once and recorded in `garmin_strength_import`, so running this
+   * twice is safe and sets the athlete corrected or deleted afterwards never
+   * come back.
    */
   importGarmin: protectedProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.session.user.id;
@@ -675,8 +699,23 @@ export const strengthRouter = {
       const performedAt = dayToTimestamp(
         dayInTimezone(activity.startedAt, timezone),
       );
-      const counters = new Map<string, number>();
-      const values = [];
+      // Continue after what is already logged for that day, so imported sets
+      // never share a set number with sets typed in by hand.
+      const existing = await ctx.db
+        .select({
+          exerciseId: StrengthSet.exerciseId,
+          last: sql<number>`max(${StrengthSet.setIndex})`.mapWith(Number),
+        })
+        .from(StrengthSet)
+        .where(
+          and(
+            eq(StrengthSet.userId, userId),
+            eq(StrengthSet.performedAt, performedAt),
+          ),
+        )
+        .groupBy(StrengthSet.exerciseId);
+      const counters = new Map(existing.map((e) => [e.exerciseId, e.last]));
+      const values: (typeof StrengthSet.$inferInsert)[] = [];
       for (const set of sets) {
         let exerciseId = set.exerciseId;
         if (!exerciseId) {
@@ -704,8 +743,13 @@ export const strengthRouter = {
           garminActivityId: activity.garminActivityId,
         });
       }
-      if (values.length === 0) continue;
-      await ctx.db.insert(StrengthSet).values(values);
+      await ctx.db.transaction(async (tx) => {
+        await tx
+          .insert(GarminStrengthImport)
+          .values({ userId, garminActivityId: activity.garminActivityId })
+          .onConflictDoNothing();
+        if (values.length > 0) await tx.insert(StrengthSet).values(values);
+      });
       imported += values.length;
     }
 
@@ -715,7 +759,7 @@ export const strengthRouter = {
 
 /** Garmin activities that carry recorded sets and are not in the log yet. */
 async function pendingGarminImports(db: typeof Database, userId: string) {
-  const [raw, done] = await Promise.all([
+  const [raw, done, tagged] = await Promise.all([
     db
       .select({
         garminActivityId: GarminRaw.scopeKey,
@@ -738,11 +782,16 @@ async function pendingGarminImports(db: typeof Database, userId: string) {
       )
       .orderBy(desc(Activity.startedAt)),
     db
+      .select({ garminActivityId: GarminStrengthImport.garminActivityId })
+      .from(GarminStrengthImport)
+      .where(eq(GarminStrengthImport.userId, userId)),
+    // Imports made before the ledger existed are only known by their rows.
+    db
       .selectDistinct({ garminActivityId: StrengthSet.garminActivityId })
       .from(StrengthSet)
       .where(eq(StrengthSet.userId, userId)),
   ]);
-  const imported = new Set(done.map((d) => d.garminActivityId));
+  const imported = new Set([...done, ...tagged].map((d) => d.garminActivityId));
   return raw.filter(
     (r) =>
       !imported.has(r.garminActivityId) && mapGarminSets(r.payload).length > 0,
