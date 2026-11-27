@@ -652,7 +652,11 @@ export default function ActivityDetailPage({
   const hasLaps = laps.length > 0;
   const lapsRepeatSplits =
     (activity.analysis?.splits.length ?? 0) > 0 &&
-    laps.every((lap) => Math.abs(lap.distanceMeters - 1000) < 60);
+    laps.every((lap, i) =>
+      i === laps.length - 1
+        ? lap.distanceMeters < 1060
+        : Math.abs(lap.distanceMeters - 1000) < 60,
+    );
 
   return (
     <PageShell density="data">

@@ -47,11 +47,13 @@ export function RunAnalysis({ activity }: { activity: Detail }) {
   const { analysis, similar } = activity;
 
   // This run against runs of a similar distance, on the report's range bar.
+  // The others are only known by their summary, so this run is compared by
+  // its summary too — its moving pace from the stream would win unfairly
+  // against runs whose stops are still in their time.
   const thisPace =
-    analysis?.paceSecPerKm ??
-    (activity.distanceMeters && activity.distanceMeters > 0
+    activity.distanceMeters && activity.distanceMeters > 0
       ? (activity.durationMinutes * 60) / (activity.distanceMeters / 1000)
-      : null);
+      : null;
   const comparisons: {
     label: string;
     value: number;
@@ -360,7 +362,8 @@ export function RunAnalysis({ activity }: { activity: Detail }) {
           <div className="px-5 pt-5">
             <h2 className="text-sm font-medium">Schnellste Abschnitte</h2>
             <p className="caption mt-0.5">
-              Die beste Zeit über jede Distanz, irgendwo in diesem Lauf
+              Die beste Zeit über jede Distanz, irgendwo in diesem Lauf —
+              Standzeiten dazwischen zählen mit
             </p>
           </div>
           <table className="mt-2 w-full text-sm">
