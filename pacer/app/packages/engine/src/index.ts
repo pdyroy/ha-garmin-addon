@@ -128,10 +128,19 @@ export type {
   EnergyBankSource,
 } from "./energy-bank";
 
-// Fitness age — VO2max expressed as an age against the HUNT3 reference
-// cohort (Loe et al., PLoS One 2013)
+// Fitness age and percentile — VO2max against the FRIEND reference table
+// (Kaminsky et al., Mayo Clin Proc 2015)
 export { computeFitnessAge } from "./fitness-age";
 export type { FitnessAgeInput, FitnessAgeResult } from "./fitness-age";
+
+// Population reference — a measured value as a percentile of a published
+// distribution (VO2max, resting heart rate, overnight HRV, sleep duration)
+export { comparePopulation } from "./population-reference";
+export type {
+  PopulationComparison,
+  PopulationInput,
+  PopulationMetric,
+} from "./population-reference";
 
 export {
   classifyTrainingStatus,

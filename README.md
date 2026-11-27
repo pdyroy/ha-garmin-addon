@@ -201,7 +201,7 @@ endpoint.
 | `sensor.pacer_injury_risk` | Risk level: Low / Moderate / High / Very High |
 | `sensor.pacer_body_battery` | Current Garmin Body Battery value |
 | `sensor.pacer_sleep_debt` | Accumulated sleep debt (hours) |
-| `sensor.pacer_fitness_age` | VO2max expressed as an age against the HUNT3 reference cohort, with `delta_years` |
+| `sensor.pacer_fitness_age` | VO2max expressed as an age against the FRIEND reference medians, with `delta_years` and `reference_median_vo2max` |
 | `sensor.pacer_bedtime_target` | Next target bedtime as a timestamp, with `local_time` and `anchor` |
 | `sensor.pacer_wake_window` | Wake window as `HH:MM-HH:MM`, with `start` / `end` / `target` |
 | `sensor.pacer_data_quality` | Unresolved sync-gap count, with `missing_days_14d` / `stale_days` / `field_gaps` / `status` attributes |

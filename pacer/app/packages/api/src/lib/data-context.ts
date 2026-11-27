@@ -27,6 +27,7 @@ import {
   classifyHrvRhrQuadrant,
   computeACWR,
   computeCoverage,
+  computeFitnessAge,
   computeHrvBaselineStatus,
   computeRecords,
   computeSleepRegularityIndex,
@@ -43,6 +44,7 @@ import {
 import { loadRunOverview, parseStream, runSamples } from "../router/activity";
 import { aggregateDailyLoads } from "../router/analytics";
 import { loadFindings } from "../router/readiness";
+import { loadPopulationReference } from "../router/vitals";
 import { humanizeActivityName } from "./humanize";
 import { isMemoryEnabled, renderHistoryBlock, retrieveHistory } from "./memory";
 import {
@@ -181,19 +183,34 @@ function fmtMin(mins: number | null | undefined): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function classifyVO2max(value: number, sex: string | null | undefined): string {
-  // Simplified ACSM percentile classification
-  if (sex === "female") {
-    if (value >= 45) return "Excellent";
-    if (value >= 38) return "Good";
-    if (value >= 31) return "Fair";
-    return "Below average";
-  }
-  // male / unknown
-  if (value >= 52) return "Excellent";
-  if (value >= 43) return "Good";
-  if (value >= 36) return "Fair";
-  return "Below average";
+/**
+ * VO2max against the Fitness page's own reference (the engine's FRIEND
+ * table), so the coach rates it the way the page does. Empty without an age:
+ * the raw value is then all there is to say.
+ */
+function describeVo2maxReference(
+  value: number,
+  profile: { age?: number | null; sex?: string | null } | null | undefined,
+): string {
+  const ref = computeFitnessAge({
+    vo2max: value,
+    age: profile?.age,
+    sex: profile?.sex,
+  });
+  if (!ref) return "";
+  // The table ends at the 5th and 95th percentile.
+  const percentile =
+    ref.percentile <= 5
+      ? "at or below the 5th percentile"
+      : ref.percentile >= 95
+        ? "at or above the 95th percentile"
+        : `percentile ${ref.percentile}`;
+  const quarter = {
+    above: "top quarter",
+    average: "middle half",
+    below: "bottom quarter",
+  }[ref.level];
+  return ` (${percentile} of the FRIEND reference for this age and sex, ${quarter}; reference median ${ref.reference.median.toFixed(1)}, middle half ${ref.reference.p25.toFixed(1)}-${ref.reference.p75.toFixed(1)}; fitness age ${ref.fitnessAge})`;
 }
 
 /**
@@ -274,6 +291,7 @@ export async function buildDataContext(
     strengthSets,
     findings,
     runOverview,
+    population,
   ] = await Promise.all([
     // Last 14 days of daily metrics
     db.query.DailyMetric.findMany({
@@ -448,6 +466,7 @@ export async function buildDataContext(
     // number. Extras: if one fails, the rest of the context still stands.
     loadFindings(db, userId).catch(() => null),
     loadRunOverview(db, userId, 12).catch(() => null),
+    loadPopulationReference(db, userId).catch(() => null),
   ]);
 
   const humanizedActivities10 = humanizeActivities(activities10);
@@ -709,14 +728,12 @@ export async function buildDataContext(
         );
     }
     if (latestVo2) {
-      const classification = classifyVO2max(latestVo2.value, profile?.sex);
       lines.push(
-        `- VO2max: ${latestVo2.value.toFixed(1)} ml/kg/min (${classification}) [${prettySport(latestVo2.sport)}]`,
+        `- VO2max: ${latestVo2.value.toFixed(1)} ml/kg/min${describeVo2maxReference(latestVo2.value, profile)} [${prettySport(latestVo2.sport)}]`,
       );
     } else if (profile?.vo2maxRunning) {
-      const classification = classifyVO2max(profile.vo2maxRunning, profile.sex);
       lines.push(
-        `- VO2max (profile): ${profile.vo2maxRunning.toFixed(1)} ml/kg/min (${classification})`,
+        `- VO2max (profile): ${profile.vo2maxRunning.toFixed(1)} ml/kg/min${describeVo2maxReference(profile.vo2maxRunning, profile)}`,
       );
     }
     // Health information
@@ -1431,6 +1448,59 @@ export async function buildDataContext(
       );
     }
     sections.push(lines.join("\n"));
+  }
+
+  // 6a2. Habitual values against a published reference group — the
+  // "Vergleich mit der Bevölkerung" cards on Vitalwerte, HRV and Schlaf ---
+  if (population) {
+    const rows = [
+      {
+        label: "Resting HR",
+        unit: "bpm",
+        digits: 0,
+        result: population.restingHr,
+        group:
+          "Fenland Study, 10,865 adults aged 29-65 from English GP lists, by sex but not by age; ECG daily minimum, the same construct as the watch's resting HR",
+      },
+      {
+        label: "Overnight HRV",
+        unit: "ms",
+        digits: 0,
+        result: population.hrv,
+        group:
+          "21,604 WHOOP users of the athlete's age and sex — fitter than the general population, so the true population rank is likely higher",
+      },
+      {
+        label: "Sleep duration",
+        unit: "h",
+        digits: 1,
+        result: population.sleep,
+        group:
+          "116,879 users of an under-mattress sleep sensor, all adults together; coarse, good to about ten points",
+      },
+    ];
+    const lines = rows.flatMap(({ label, unit, digits, result, group }) => {
+      if (!result) return [];
+      // The source prints nothing beyond its outer percentiles.
+      const rank =
+        result.percentile <= result.bounds[0]
+          ? `at or below percentile ${result.bounds[0]}`
+          : result.percentile >= result.bounds[1]
+            ? `at or above percentile ${result.bounds[1]}`
+            : `percentile ${result.percentile}`;
+      return [
+        `- ${label}: ${population.windowDays}-day mean ${result.value.toFixed(digits)} ${unit} (${result.days} days) → ${rank}; reference median ${result.reference.median.toFixed(digits)}, middle half ${result.reference.p25.toFixed(digits)}-${result.reference.p75.toFixed(digits)} ${unit}. Group: ${group}.`,
+      ];
+    });
+    if (lines.length > 0) {
+      sections.push(
+        [
+          '## Population Reference (cards "Vergleich mit der Bevölkerung" on Vitalwerte, HRV and Schlaf)',
+          "- Percentile = share of the reference group with a LOWER value. It is a position, not a verdict.",
+          ...lines,
+        ].join("\n"),
+      );
+    }
   }
 
   // 6b. SpO2 Trends (last 7 days) -----------------------------------------

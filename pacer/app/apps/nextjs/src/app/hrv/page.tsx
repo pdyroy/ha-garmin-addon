@@ -23,6 +23,7 @@ import { fmtDelta, fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
 import { DateRangeSelector } from "../_components/date-range-selector";
 import { SectionHeader } from "../_components/info-button";
+import { PopulationCompare } from "../_components/population-compare";
 
 /* ─────────────── constants ─────────────── */
 
@@ -442,6 +443,8 @@ export default function HrvPage() {
             </div>
           </div>
         )}
+
+        <PopulationCompare metric="hrv" />
 
         {/* ── Range Summary ── */}
         {data?.summary && (

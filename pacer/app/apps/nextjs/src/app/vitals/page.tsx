@@ -24,6 +24,7 @@ import { useTRPC } from "~/trpc/react";
 import { DateRangeSelector } from "../_components/date-range-selector";
 import { SectionHeader } from "../_components/info-button";
 import { IngressLink as Link } from "../_components/ingress-link";
+import { PopulationCompare } from "../_components/population-compare";
 
 /* ─────────────── status config ─────────────── */
 
@@ -521,6 +522,8 @@ export default function VitalsPage() {
               emptyMessage="Keine Ruhepuls-Daten in diesem Zeitraum."
               preference="lower"
             />
+
+            <PopulationCompare metric="restingHr" />
 
             <VitalMetricSection
               title="Body Battery"

@@ -8,6 +8,7 @@ Reads from PostgreSQL: daily_metric + advanced_metric tables.
 
 import json
 import logging
+import math
 import os
 import sys
 import time
@@ -173,15 +174,17 @@ def _derive_load_focus_label(
     return "low_aerobic"
 
 
-# Fitness age — OLS fit of the Loe et al. (PLoS One 2013;8(5):e64319) HUNT3
-# decade means for directly measured VO2max. Mirrors
+# Fitness age — the age at which the FRIEND reference median equals the
+# athlete's VO2max (Kaminsky, Arena, Myers. Mayo Clin Proc 2015;90(11):
+# 1515-1523, Table 3: 50th percentile per decade, 20-29 … 70-79). Mirrors
 # app/packages/engine/src/fitness-age/index.ts; the engine unit test is the
 # canonical arbiter, so change both together.
-FITNESS_AGE_REFERENCE = {
-    "male": (63.18, 0.3709),
-    "female": (50.75, 0.2977),
-    "pooled": (56.96, 0.3343),
+FITNESS_AGE_MEDIANS = {
+    "male": (48.0, 42.4, 37.8, 32.6, 28.2, 24.4),
+    "female": (37.6, 30.2, 26.7, 23.4, 20.0, 18.3),
 }
+# The registry spans 20-79; beyond it there is nothing to compare with.
+FITNESS_AGE_RANGE = (20, 79)
 
 # VO2max source priority, mirroring app/packages/api/src/lib/vo2max.ts so the
 # sensor and the web UI never disagree on which estimate is "current".
@@ -201,10 +204,32 @@ VO2_SOURCE_PRIORITY_SQL = """
 """
 
 
+def reference_median(method: str, age: float) -> float:
+    """Reference median VO2max at an exact age.
+
+    Each decade's median sits at its midpoint (25, 35, …); between two
+    midpoints it is a straight line, and the outer segments run on to the
+    registry's edges. Unspecified sex takes the mean of both.
+    """
+    a = min(FITNESS_AGE_RANGE[1], max(FITNESS_AGE_RANGE[0], age))
+    i = min(4, max(0, math.floor((a - 25) / 10)))
+    t = (a - (25 + i * 10)) / 10
+
+    def at(decade: int) -> float:
+        if method == "pooled":
+            return (
+                FITNESS_AGE_MEDIANS["male"][decade]
+                + FITNESS_AGE_MEDIANS["female"][decade]
+            ) / 2
+        return FITNESS_AGE_MEDIANS[method][decade]
+
+    return at(i) + (at(i + 1) - at(i)) * t
+
+
 def compute_fitness_age(
     vo2max: float | None, age: int | None, sex: str | None
 ) -> tuple[int, int, float, str] | None:
-    """Return (fitness_age, delta_years, population_mean, method), or None.
+    """Return (fitness_age, delta_years, reference_median, method), or None.
 
     None when VO2max or age is missing — there is no defensible guess for
     either one.
@@ -212,13 +237,17 @@ def compute_fitness_age(
     if not vo2max or vo2max <= 0 or not age or age <= 0:
         return None
     method = sex if sex in ("male", "female") else "pooled"
-    intercept, slope = FITNESS_AGE_REFERENCE[method]
-    # The reference cohort spans 20-90; extrapolating past it is meaningless.
-    fitness_age = min(90, max(20, round((intercept - vo2max) / slope)))
+    # The median falls with every year, so the closest year is the answer.
+    # min() keeps the first of two equally close years, as the engine does.
+    fitness_age = min(
+        range(FITNESS_AGE_RANGE[0], FITNESS_AGE_RANGE[1] + 1),
+        key=lambda a: abs(reference_median(method, a) - vo2max),
+    )
     return (
         fitness_age,
         round(fitness_age - age),
-        round(intercept - slope * age, 1),
+        # Half up like the engine's Math.round, not Python's half-to-even.
+        math.floor(reference_median(method, age) * 10 + 0.5) / 10,
         method,
     )
 
@@ -1003,8 +1032,8 @@ def run_notifications(user_id: str):
         )
 
         # sensor.pacer_fitness_age — VO2max expressed as an age against the
-        # Loe 2013 HUNT3 reference cohort. A re-expression of the VO2max
-        # percentile, not a biological-age biomarker.
+        # FRIEND reference medians (Kaminsky 2015). A re-expression of the
+        # VO2max percentile, not a biological-age biomarker.
         fitness_age = fetch_fitness_age(cur, user_id)
         push_sensor(
             "sensor.pacer_fitness_age",
@@ -1014,7 +1043,7 @@ def run_notifications(user_id: str):
                 "unit_of_measurement": "a",
                 "icon": "mdi:account-clock",
                 "delta_years": fitness_age[1] if fitness_age else None,
-                "population_mean_vo2max": fitness_age[2] if fitness_age else None,
+                "reference_median_vo2max": fitness_age[2] if fitness_age else None,
                 "reference_curve": fitness_age[3] if fitness_age else None,
             },
         )

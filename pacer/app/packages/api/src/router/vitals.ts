@@ -1,9 +1,11 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
+import type { db as Database } from "@acme/db/client";
+import type { PopulationMetric } from "@acme/engine";
 import { and, asc, desc, eq, gte, lte } from "@acme/db";
 import { Activity, DailyMetric, Profile } from "@acme/db/schema";
-import { computeEnergyBank } from "@acme/engine";
+import { comparePopulation, computeEnergyBank } from "@acme/engine";
 
 import { localIsoDay, resolveTimezone } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
@@ -101,7 +103,71 @@ function assessHigherIsBetter(
   return "critical";
 }
 
+/** The stretch a habitual value is averaged over, and the least it needs. */
+const POPULATION_DAYS = 30;
+const POPULATION_MIN_DAYS = 14;
+
+/**
+ * Resting heart rate, overnight HRV and sleep duration as percentiles of a
+ * published reference group — the comparison cards on Vitalwerte, HRV and
+ * Schlaf, and what the coach is told so all of them quote the same figure.
+ *
+ * Every reference describes a person's habitual value, not a single night,
+ * so each metric is the mean of the last 30 days and is left out below 14
+ * days of data. Sleep is compared in hours, the unit of its table.
+ */
+export async function loadPopulationReference(
+  db: typeof Database,
+  userId: string,
+) {
+  const [rows, profile] = await Promise.all([
+    db.query.DailyMetric.findMany({
+      where: and(
+        eq(DailyMetric.userId, userId),
+        gte(DailyMetric.date, localIsoDay(POPULATION_DAYS)),
+      ),
+      columns: { restingHr: true, hrv: true, totalSleepMinutes: true },
+    }),
+    db.query.Profile.findFirst({
+      where: eq(Profile.userId, userId),
+      columns: { age: true, sex: true },
+    }),
+  ]);
+
+  const compare = (
+    metric: PopulationMetric,
+    getValue: (row: (typeof rows)[number]) => number | null,
+  ) => {
+    const values = rows
+      .map(getValue)
+      .filter((v): v is number => v != null && v > 0);
+    if (values.length < POPULATION_MIN_DAYS) return null;
+    const value =
+      Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
+    const comparison = comparePopulation(metric, {
+      value,
+      age: profile?.age,
+      sex: profile?.sex,
+    });
+    return comparison && { value, days: values.length, ...comparison };
+  };
+
+  return {
+    windowDays: POPULATION_DAYS,
+    restingHr: compare("restingHr", (m) => m.restingHr),
+    hrv: compare("hrv", (m) => m.hrv),
+    sleep: compare(
+      "sleep",
+      (m) => m.totalSleepMinutes && m.totalSleepMinutes / 60,
+    ),
+  };
+}
+
 export const vitalsRouter = {
+  getPopulationReference: protectedProcedure.query(({ ctx }) =>
+    loadPopulationReference(ctx.db, ctx.session.user.id),
+  ),
+
   /** Recovery vitals from daily Garmin metrics with 30-day baselines. */
   getTrends: protectedProcedure
     .input(z.object({ days: z.number().min(7).max(365).default(30) }))

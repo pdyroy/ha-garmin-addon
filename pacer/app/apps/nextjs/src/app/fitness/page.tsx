@@ -15,8 +15,10 @@ import {
 
 import { cn } from "@acme/ui";
 
+import type { Tone } from "~/components/tone";
 import { Glyph } from "~/components/glyph";
 import { PageShell } from "~/components/page-shell";
+import { TONE_TEXT } from "~/components/tone";
 import { formatDateInTz, useUserTimezone } from "~/lib/format-date";
 import { fmtDelta, fmtNum } from "~/lib/format-number";
 import { TRAINING_STATUS } from "~/lib/training-status";
@@ -24,6 +26,7 @@ import { useTRPC } from "~/trpc/react";
 import { DateRangeSelector } from "../_components/date-range-selector";
 import { SectionHeader } from "../_components/info-button";
 import { LoadForecastCard } from "../_components/load-forecast-card";
+import { PercentileFigure } from "../_components/population-compare";
 
 /* ─────────────── constants ─────────────── */
 
@@ -55,55 +58,17 @@ const DISTANCE_LABELS: Record<string, string> = {
   marathon: "Marathon",
 };
 
-// ACSM VO2max classification — Male norms (ml/kg/min)
-// Source: ACSM's Guidelines for Exercise Testing and Prescription, 11th ed.
-const VO2MAX_NORMS_MALE: Record<string, [number, number, number, number]> = {
-  // [poor_upper, fair_upper, good_upper, excellent_upper]
-  "20-29": [33, 36, 42, 46],
-  "30-39": [33, 36, 41, 46],
-  "40-49": [30, 33, 38, 43],
-  "50-59": [26, 30, 35, 40],
-  "60+": [22, 26, 32, 37],
+// The verdict, the percentile and the fitness age all come from the engine's
+// one reference table, so no two of them can disagree. The middle half of
+// the reference group is the normal case and carries no status colour.
+const FITNESS_LEVEL: Record<
+  "above" | "average" | "below",
+  { label: string; tone?: Tone }
+> = {
+  above: { label: "Oberes Viertel", tone: "good" },
+  average: { label: "Mittlere Hälfte" },
+  below: { label: "Unteres Viertel", tone: "caution" },
 };
-
-function classifyVO2max(vo2max: number, ageGroup = "30-39"): string {
-  const thresholds = VO2MAX_NORMS_MALE[ageGroup] ?? VO2MAX_NORMS_MALE["30-39"]!;
-  if (vo2max < thresholds[0]) return "Schwach";
-  if (vo2max < thresholds[1]) return "Mittelmäßig";
-  if (vo2max < thresholds[2]) return "Gut";
-  if (vo2max < thresholds[3]) return "Sehr gut";
-  return "Hervorragend";
-}
-
-function classificationColor(classification: string): string {
-  switch (classification) {
-    case "Hervorragend":
-      return "text-info";
-    case "Sehr gut":
-      return "text-good";
-    case "Gut":
-      return "text-good";
-    case "Mittelmäßig":
-      return "text-caution";
-    case "Schwach":
-      return "text-concern";
-    default:
-      return "text-muted-foreground";
-  }
-}
-
-function percentileEstimate(vo2max: number): number {
-  // Rough percentile mapping for adult males (simplified)
-  if (vo2max >= 60) return 1;
-  if (vo2max >= 55) return 5;
-  if (vo2max >= 50) return 10;
-  if (vo2max >= 46) return 20;
-  if (vo2max >= 42) return 30;
-  if (vo2max >= 38) return 45;
-  if (vo2max >= 34) return 60;
-  if (vo2max >= 30) return 75;
-  return 90;
-}
 
 function pacePerKm(seconds: number, distanceMeters: number): string {
   const totalSecondsPerKm = seconds / (distanceMeters / 1000);
@@ -188,6 +153,9 @@ export default function FitnessPage() {
   const trend = vo2max.data?.trend;
   const fitnessAge = vo2max.data?.fitnessAge ?? null;
   const trendInfo = trend ? TREND_BADGE[trend.trend] : null;
+  const levelTone = fitnessAge
+    ? FITNESS_LEVEL[fitnessAge.level].tone
+    : undefined;
 
   // Chart data (chronological order) — used for the combined "best" series
   const chartData = useMemo(() => {
@@ -267,14 +235,6 @@ export default function FitnessPage() {
 
   // Fallback trendline for combined chart (used when neither source-specific chart has data)
   const trendlineData = useMemo(() => computeTrendline(chartData), [chartData]);
-
-  const classification = latestVO2max
-    ? classifyVO2max(latestVO2max.value)
-    : null;
-
-  const topPercent = latestVO2max
-    ? percentileEstimate(latestVO2max.value)
-    : null;
 
   /* ── Workout count for confidence ── */
   const workoutCount90d = useMemo(() => {
@@ -421,17 +381,20 @@ export default function FitnessPage() {
                       ? "UTH-Methode"
                       : latestVO2max.source}
             </p>
-            {classification && (
+            {fitnessAge && (
               <p className="mt-2 text-sm">
                 <span
                   className={cn(
                     "font-semibold",
-                    classificationColor(classification),
+                    levelTone && TONE_TEXT[levelTone],
                   )}
                 >
-                  {classification}
+                  {FITNESS_LEVEL[fitnessAge.level].label}
                 </span>
-                <span className="text-muted-foreground"> Fitnesslevel</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  deiner Altersgruppe
+                </span>
               </p>
             )}
             {trend && (
@@ -449,43 +412,51 @@ export default function FitnessPage() {
           </div>
         )}
 
-        {/* ── Fitness Age ── */}
-        {fitnessAge && (
+        {/* ── Percentile and fitness age: two readings of one table ── */}
+        {fitnessAge && latestVO2max && (
           <div className="panel p-6">
             <SectionHeader
-              title="Fitnessalter"
-              info="Das Alter, in dem der Durchschnitt der Referenzbevölkerung genau deinen VO2max hat. Quelle: Loe H, Rognmo Ø, Saltin B, Wisløff U. Aerobic Capacity Reference Data in 3816 Healthy Men and Women 20-90 Years. PLoS One 2013;8(5):e64319 (direkt gemessener VO2max, HUNT3-Studie, Norwegen). Wichtig: das ist eine andere Schreibweise deines VO2max-Perzentils, kein biologisches Alter — es sagt nichts aus, was der VO2max nicht schon sagt. Kommerzielle Werte mischen Schlaf, Lebensstil und Blutwerte dazu; wir tun das bewusst nicht, weil deren Gewichtung unveröffentlicht und damit nicht überprüfbar ist. Die Referenzgruppe ist norwegisch und gesund, deshalb zählt der Verlauf über die Zeit, nicht die absolute Zahl."
+              title="Vergleich mit deiner Altersgruppe"
+              info="Vergleicht deinen VO2max mit Menschen deines Alters und Geschlechts. Perzentil: der Anteil der Vergleichsgruppe mit einem niedrigeren VO2max. Fitnessalter: das Alter, in dem der Median der Vergleichsgruppe genau deinen VO2max hat — dieselbe Tabelle, anders gelesen, und kein biologisches Alter. Quelle: Kaminsky LA, Arena R, Myers J. Reference Standards for Cardiorespiratory Fitness Measured With Cardiopulmonary Exercise Testing: Data From the Fitness Registry and the Importance of Exercise National Database (FRIEND). Mayo Clin Proc 2015;90(11):1515-1523 — 7783 Laufbandtests mit direkt gemessenem VO2max, 20 bis 79 Jahre, ohne Herz-Kreislauf-Erkrankung, aus acht US-Laboren; es ist die Tabelle, die auch die ACSM-Leitlinien (2021) abdrucken. Zwischen den Altersdekaden wird linear interpoliert. Grenzen: Die Vergleichsgruppe sind Menschen, die in den USA einen Belastungstest gemacht haben — nah an der Gesamtbevölkerung, aber nicht dasselbe. Die Tabelle endet beim 5. und beim 95. Perzentil. Und deine Uhr schätzt den VO2max, das Register hat ihn gemessen. Deshalb zählt der Verlauf mehr als die einzelne Zahl."
               className="mb-3"
             />
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p
-                className={cn(
-                  "text-5xl font-bold",
-                  fitnessAge.deltaYears <= -5
-                    ? "text-good"
-                    : fitnessAge.deltaYears >= 5
-                      ? "text-concern"
-                      : "text-caution",
-                )}
-              >
-                {fitnessAge.clamped ? "≤" : ""}
-                {fitnessAge.fitnessAge}
+            <PercentileFigure
+              comparison={fitnessAge}
+              value={latestVO2max.value}
+              format={(v) => fmtNum(v, 1)}
+              predicate="haben einen niedrigeren VO2max"
+              tone={levelTone}
+            />
+
+            <div className="mt-4 border-t pt-4">
+              <p className="text-sm font-medium">Fitnessalter</p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p
+                  className={cn(
+                    "text-3xl font-bold",
+                    levelTone && TONE_TEXT[levelTone],
+                  )}
+                >
+                  {fitnessAge.clamped &&
+                    (fitnessAge.fitnessAge < 50 ? "≤ " : "≥ ")}
+                  {fitnessAge.fitnessAge}
+                </p>
+                <p className="text-muted-foreground text-sm">Jahre</p>
+              </div>
+              <p className="mt-2 text-sm">
+                {fitnessAge.deltaYears === 0
+                  ? "Entspricht deinem tatsächlichen Alter."
+                  : fitnessAge.deltaYears < 0
+                    ? `${fitnessAge.clamped ? "Mindestens " : ""}${Math.abs(fitnessAge.deltaYears)} Jahre jünger als dein tatsächliches Alter.`
+                    : `${fitnessAge.clamped ? "Mindestens " : ""}${fitnessAge.deltaYears} Jahre älter als dein tatsächliches Alter.`}
               </p>
-              <p className="text-muted-foreground text-sm">Jahre</p>
+              <p className="caption mt-1">
+                Median in deinem Alter: {fmtNum(fitnessAge.reference.median, 1)}{" "}
+                ml/kg/min
+                {fitnessAge.method === "pooled" &&
+                  " · Geschlecht nicht hinterlegt, Mittel aus beiden Tabellen"}
+              </p>
             </div>
-            <p className="mt-2 text-sm">
-              {fitnessAge.deltaYears === 0
-                ? "Genau auf dem Schnitt deiner Altersgruppe."
-                : fitnessAge.deltaYears < 0
-                  ? `${Math.abs(fitnessAge.deltaYears)} Jahre jünger als dein tatsächliches Alter.`
-                  : `${fitnessAge.deltaYears} Jahre älter als dein tatsächliches Alter.`}
-            </p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Referenzschnitt in deinem Alter:{" "}
-              {fmtNum(fitnessAge.populationMean, 1)} ml/kg/min
-              {fitnessAge.method === "pooled" &&
-                " · Geschlecht nicht hinterlegt, gemittelte Referenzkurve"}
-            </p>
           </div>
         )}
 
@@ -774,65 +745,6 @@ export default function FitnessPage() {
               </ResponsiveContainer>
             </div>
           )}
-
-        {/* ── Percentile Card ── */}
-        {latestVO2max && topPercent !== null && (
-          <div className="panel p-4">
-            <SectionHeader
-              title="Leistungsvergleich"
-              info="Vergleicht deinen VO2max mit alters-/geschlechtsspezifischen Bevölkerungsperzentilen aus ACSM-Normdaten. Kategorien: Hervorragend (Top 5 %), Sehr gut (Top 20 %), Gut (Top 40 %), Mittelmäßig (Top 60 %), Schwach (unterste 40 %). Methode: Abgleich mit ACSM-Perzentiltabellen nach Altersgruppe und Geschlecht. Quelle: ACSM Guidelines for Exercise Testing (2021)."
-              className="mb-2"
-            />
-            <p className="text-sm">
-              Dein VO2max von{" "}
-              <span className="text-info font-bold">
-                {fmtNum(latestVO2max.value, 1)}
-              </span>{" "}
-              bringt dich in die{" "}
-              {topPercent <= 50 ? (
-                <span className="text-good font-bold">
-                  besten {topPercent} %
-                </span>
-              ) : (
-                <span className="text-caution font-bold">
-                  schlechtesten {100 - topPercent} %
-                </span>
-              )}{" "}
-              deiner Altersgruppe.
-            </p>
-            {/* Reference scale */}
-            <div className="mt-3 flex gap-1">
-              {[
-                { label: "Schwach", cls: "bg-concern/30", range: "<33" },
-                {
-                  label: "Mittelmäßig",
-                  cls: "bg-caution/30",
-                  range: "33-36",
-                },
-                { label: "Gut", cls: "bg-good/30", range: "37-41" },
-                { label: "Sehr gut", cls: "bg-good/30", range: "42-46" },
-                { label: "Hervorragend", cls: "bg-info/30", range: ">46" },
-              ].map((tier) => (
-                <div
-                  key={tier.label}
-                  className={cn(
-                    "flex-1 rounded-lg py-2 text-center text-[10px]",
-                    tier.cls,
-                    classification === tier.label
-                      ? "ring-ring ring-2"
-                      : "opacity-60",
-                  )}
-                >
-                  <p className="font-semibold">{tier.label}</p>
-                  <p className="text-muted-foreground">{tier.range}</p>
-                </div>
-              ))}
-            </div>
-            <p className="text-muted-foreground mt-2 text-[10px]">
-              Referenz: ACSM-Normwerte für Männer 30-39 (ml/kg/min)
-            </p>
-          </div>
-        )}
 
         {/* ── Race Predictions ── */}
         <div className="panel p-4">
