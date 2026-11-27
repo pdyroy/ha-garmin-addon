@@ -66,6 +66,18 @@ function parseNum(raw: string): number {
   );
 }
 
+/**
+ * A number from the coach's answer. On top of parseNum, "1.250" — groups of
+ * three after a dot — is the German way of writing 1250. This is only safe
+ * for the answer: the data context is written with English decimals, where
+ * "1.305" is a little over one.
+ */
+function parseAnswerNum(raw: string): number {
+  return /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(raw)
+    ? Number(raw.replace(/\./g, ""))
+    : parseNum(raw);
+}
+
 function normUnit(u: string): string {
   const l = u.toLowerCase();
   if (l === "percent") return "%";
@@ -99,14 +111,14 @@ export function extractNumericClaims(text: string): NumericClaim[] {
     const raw = m[0];
     const numStr = m[1];
     if (numStr === undefined) continue;
-    push(raw, parseNum(numStr), normUnit(m[2] ?? ""));
+    push(raw, parseAnswerNum(numStr), normUnit(m[2] ?? ""));
   }
   for (const m of body.matchAll(LABELLED_NUMBER)) {
     const raw = m[0];
     const label = m[1];
     const numStr = m[2];
     if (numStr === undefined || label === undefined) continue;
-    push(raw, parseNum(numStr), label.toLowerCase().replace(/\s+/g, ""));
+    push(raw, parseAnswerNum(numStr), label.toLowerCase().replace(/\s+/g, ""));
   }
 
   return claims;

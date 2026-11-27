@@ -38,6 +38,8 @@ describe("extractNumericClaims", () => {
     );
     expect(claims.find((c) => c.unit === "kg")?.value).toBe(116.7);
     expect(claims.find((c) => c.unit === "kcal")?.value).toBe(1234);
+    expect(extractNumericClaims("Das waren 1.250 kcal.")[0]?.value).toBe(1250);
+    expect(extractNumericClaims("ACWR 1.35")[0]?.value).toBe(1.35);
     expect(
       evaluateResponseQuality(
         "Dein e1RM liegt bei 116,7 kg.",
