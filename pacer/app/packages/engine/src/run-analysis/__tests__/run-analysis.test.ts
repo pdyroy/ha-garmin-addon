@@ -107,6 +107,20 @@ describe("bestEfforts", () => {
     expect(result.bestEfforts.some((e) => e.distanceM === 5000)).toBe(false);
   });
 
+  it("counts a standing recovery inside the window", () => {
+    // 3 x 1 km in 4:00 with two minutes standing in between: the fastest
+    // 3 km took 16 minutes on the clock, not the 12 spent moving.
+    const rep = { seconds: 240, speed: 1000 / 240 };
+    const pause = { seconds: 120, speed: 0 };
+    const result = analyzeRun(stream([rep, pause, rep, pause, rep]))!;
+    const effort = (m: number) =>
+      result.bestEfforts.find((e) => e.distanceM === m)!.seconds;
+    expect(effort(1000)).toBeCloseTo(240, 0);
+    expect(effort(3000)).toBeCloseTo(960, 0);
+    // Pace and splits still leave the pauses out.
+    expect(result.movingSeconds).toBeCloseTo(720, 0);
+  });
+
   it("works on lap boundaries, interpolating inside a lap", () => {
     const track = trackFromLaps([
       { distanceMeters: 1000, durationSeconds: 300 },

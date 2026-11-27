@@ -1285,7 +1285,7 @@ export async function buildDataContext(
           );
           if (analysis.bestEfforts.length > 0) {
             analysisLines.push(
-              `- Fastest stretches inside this run: ${analysis.bestEfforts
+              `- Fastest stretches inside this run (on the clock — standing time inside a stretch counts): ${analysis.bestEfforts
                 .map(
                   (e) => `${distanceLabel(e.distanceM)} ${fmtClock(e.seconds)}`,
                 )

@@ -355,10 +355,15 @@ export function analyzeRun(samples: RunSample[]): RunAnalysis | null {
     paceVariabilityPct = (Math.sqrt(variance) / mean) * 100;
   }
 
+  // Best efforts run on the clock, not on moving time: a recovery spent
+  // standing inside the window is part of how long that distance took.
   const track = [{ t: 0, d: 0 }];
-  for (const seg of segments) {
+  for (let i = 1; i < samples.length; i += 1) {
+    const dt = samples[i]!.t - samples[i - 1]!.t;
+    const dd = samples[i]!.d - samples[i - 1]!.d;
+    if (dt <= 0 || dd < 0) continue;
     const prev = track[track.length - 1]!;
-    track.push({ t: prev.t + seg.dt, d: prev.d + seg.dd });
+    track.push({ t: prev.t + dt, d: prev.d + dd });
   }
 
   return {
