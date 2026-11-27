@@ -1,5 +1,81 @@
 # Changelog
 
+## 3.0.0
+
+A lifting log worth using, a real analysis of every run, and a new look.
+
+### Added
+
+- **Kraft is a full training log.** Built for a phone on the gym floor: one
+  block per exercise, one row per set, every row pre-filled with what you
+  lifted last time. A tap on the tick saves the set — there is no separate
+  save step — and a record is announced the moment it falls.
+  - **Records** per exercise: heaviest weight, estimated 1RM (Epley, up to
+    12 repetitions), session volume, and repetitions for bodyweight work,
+    plus a rep-max table (1–10) and a strength curve over time.
+  - **Routines**: save a session as a template and start it with one tap.
+  - **Your own exercises**, with or without a movement pattern. The built-in
+    catalogue grew from 40 to 66 and now includes isolation work.
+  - **Garmin import**: sets recorded on the watch during a strength activity
+    are copied into the log instead of being typed twice. Exercises the
+    catalogue does not know arrive under their Garmin name.
+  - **Works without a connection.** A ticked set is stored on the device
+    first and sent second. If the gym has no signal the log keeps working,
+    says so, and catches up on its own once Pacer is reachable again — from
+    whichever page is opened next.
+  - **Verlauf**: sets per week, the latest records, every session, and the
+    nine-pattern coverage that was the whole page before.
+- **Laufanalyse on every run**, computed from the recorded stream: kilometre
+  splits with grade-adjusted pace (Minetti), pace:heart-rate decoupling and
+  heart-rate drift, the second half against the first, pace spread, the
+  fastest 400 m to marathon inside the run, and the run ranked against your
+  runs of a similar distance. Pauses are removed first.
+- **Laufen**, a new page under Training: this week against your normal week,
+  kilometres per week, aerobic efficiency per run, and your best times over
+  each distance with the run they came from.
+- **Messwerte der Nacht** on Heute: last night's HRV, resting pulse, sleep,
+  stress and the rest, each drawn on your own normal range of the past four
+  weeks, with a count of how many are outside it.
+
+- **The coach knows all of it.** Its data now includes the strength log set
+  by set with records and estimated 1RM, the running overview, the analysis
+  of the run you ask about, and last night's measurements against your
+  normal range — the same numbers the pages show. It can suggest the next
+  session's loads from your latest sets and points to the page where a
+  chart lives.
+
+### Changed
+
+- **New interface ("Leistungsdiagnostik").** Pacer now reads like the report
+  a performance lab hands an athlete: cool paper, graphite ink, one petrol
+  accent, a petrol navigation rail in both themes, tight corners, hairline
+  rules. A value is no longer shown bare — the range bar places it on what
+  is normal for you. Readiness lost its ring for a ticked 0–100 scale that
+  shows where the next zone begins. See `docs/design/DESIGN.md`.
+- **Typeface: Atkinson Hyperlegible Next**, drawn so similar digits cannot be
+  confused — the right property for numbers read half awake.
+- Vitalwerte shows each metric as one finding (value, status, baseline, range
+  bar) instead of a coloured banner and three tiles.
+- One segmented control for every "which view / which period" switch.
+- The coach is told the names of your own exercises instead of their ids.
+
+### Fixed
+
+- The coach's "figures not in your data" warning no longer fires on a
+  decimal comma: "116,7 kg" was being checked as 1167 kg.
+
+### Notes
+
+- Two new tables (`custom_exercise`, `strength_routine`) and one new column
+  (`strength_set.garmin_activity_id`) are created on the first boot. Existing
+  strength sets are kept as they are.
+- Best times on the Laufen page are read from lap boundaries, so they are
+  exact to the kilometre with 1 km auto-laps and conservative in between.
+- The Garmin exercise mapping is written against Garmin's published names,
+  not against every watch. If an exercise lands under the wrong name, the raw
+  data is still in the database and the table is one file
+  (`packages/api/src/lib/garmin-strength.ts`).
+
 ## 2.0.0
 
 A full audit and overhaul: correctness fixes across the data path, a leaner
