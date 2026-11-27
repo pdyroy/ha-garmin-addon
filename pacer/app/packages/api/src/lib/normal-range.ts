@@ -31,17 +31,27 @@ export interface RangeFinding {
   deviation: "none" | "notable" | "strong";
 }
 
+/**
+ * `resolution` is the smallest step the measurement is reported in. The band
+ * is never narrower than one step either side: a metric that barely moves
+ * (SpO2 at 96 % night after night) has a deviation near zero, and without
+ * the floor a single point of wobble would read as a strong deviation.
+ */
 export function assessAgainstRange(
   value: number,
   history: number[],
   direction: RangeDirection,
+  resolution = 0,
 ): RangeFinding {
   if (history.length < MIN_RANGE_DAYS) {
     return { value, range: null, status: null, deviation: "none" };
   }
   const mean = history.reduce((s, v) => s + v, 0) / history.length;
-  const sd = Math.sqrt(
-    history.reduce((s, v) => s + (v - mean) ** 2, 0) / history.length,
+  const sd = Math.max(
+    resolution,
+    Math.sqrt(
+      history.reduce((s, v) => s + (v - mean) ** 2, 0) / history.length,
+    ),
   );
   const low = mean - sd;
   const high = mean + sd;

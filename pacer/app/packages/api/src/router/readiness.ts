@@ -382,7 +382,12 @@ export async function loadFindings(db: typeof Database, userId: string) {
         label: metric.label,
         unit: metric.unit,
         digits: metric.digits,
-        ...assessAgainstRange(value, past, metric.direction),
+        ...assessAgainstRange(
+          value,
+          past,
+          metric.direction,
+          10 ** -metric.digits,
+        ),
         // The scale the range bar is drawn on: everything seen recently.
         scale: {
           min: Math.min(value, ...past),
