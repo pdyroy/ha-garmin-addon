@@ -11,6 +11,7 @@ import { Toaster } from "@acme/ui/toast";
 import { AppNav } from "~/app/_components/app-nav";
 import { BottomNav } from "~/app/_components/bottom-nav";
 import { IngressProvider } from "~/app/_components/ingress-provider";
+import { OfflineSync } from "~/app/_components/offline-sync";
 import { env } from "~/env";
 import { TRPCReactProvider } from "~/trpc/react";
 
@@ -67,6 +68,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
                 useTRPC() throws and takes every page down with it. */}
             <TRPCReactProvider>
               <AppNav />
+              <OfflineSync />
               {props.children}
               <BottomNav />
             </TRPCReactProvider>

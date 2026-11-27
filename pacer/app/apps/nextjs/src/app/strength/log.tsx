@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, Trash2, Trophy, Watch, X } from "lucide-react";
 
 import type { RouterOutputs } from "@acme/api";
@@ -27,6 +28,13 @@ import {
   fmtKg,
   parseDecimal,
 } from "~/lib/format-number";
+import {
+  enqueue,
+  getQueueState,
+  getServerQueueState,
+  queueKey,
+  subscribe,
+} from "~/lib/offline-queue";
 import { useTRPC } from "~/trpc/react";
 
 // ---------------------------------------------------------------------------
@@ -37,6 +45,10 @@ import { useTRPC } from "~/trpc/react";
 // was lifted last time, so the common case — same weight, same reps — is a
 // single tap on the tick. A ticked row is a saved row; there is no separate
 // save step to forget on the way out.
+//
+// Saving means the offline queue (lib/offline-queue.ts): the set is on the
+// device at once and reaches the server when there is a connection. The day
+// shown here is the server's, with whatever is still queued laid over it.
 
 type DayEntry = RouterOutputs["strength"]["day"][number];
 
@@ -122,8 +134,6 @@ function ExerciseBlock({
   onRemove: () => void;
   onOpen: () => void;
 }) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const timezone = useUserTimezone();
   const timed = isTimed(entry);
 
@@ -146,20 +156,17 @@ function ExerciseBlock({
       done: false,
     }));
   });
-  const [records, setRecords] = useState(entry.records);
 
-  const save = useMutation(
-    trpc.strength.logExercise.mutationOptions({
-      onSuccess: (result) => {
-        const fresh = result.records.filter((r) => !records.includes(r));
-        if (fresh.length > 0) {
-          toast.success(`Neuer Rekord · ${entry.name}: ${recordText(fresh)}`);
-        }
-        setRecords(result.records);
-        void queryClient.invalidateQueries(trpc.strength.pathFilter());
-      },
-    }),
-  );
+  // Records arrive with the day once a save has reached the server — which
+  // may be minutes after the tick, when the connection is back.
+  const announced = useRef(entry.records);
+  useEffect(() => {
+    const fresh = entry.records.filter((r) => !announced.current.includes(r));
+    if (fresh.length > 0) {
+      toast.success(`Neuer Rekord · ${entry.name}: ${recordText(fresh)}`);
+    }
+    announced.current = entry.records;
+  }, [entry.records, entry.name]);
 
   /** What an untouched field of this row stands for: last time, or the row above. */
   function fallback(
@@ -179,43 +186,32 @@ function ExerciseBlock({
       : { weight: "", count: "" };
   }
 
-  function persist(next: Row[], revertTo: Row[]) {
+  function persist(next: Row[]) {
     // Un-ticking the last saved set leaves the exercise with nothing in the
     // log; without this it would drop out of the day mid-edit.
     onTouch();
     setRows(next);
-    save.mutate(
-      {
-        date,
-        exerciseId: entry.exerciseId,
-        sets: next
-          .filter((row) => row.done)
-          .map((row) => {
-            const count = parseDecimal(row.count) ?? 1;
-            return {
-              weightKg: parseDecimal(row.weight),
-              reps: timed ? 1 : count,
-              durationSeconds: timed ? count : null,
-              rpe: parseDecimal(row.rpe),
-            };
-          }),
-      },
-      {
-        onError: (err) => {
-          setRows(revertTo);
-          toast.error(`Nicht gespeichert: ${err.message}`);
-        },
-      },
-    );
+    enqueue({
+      date,
+      exerciseId: entry.exerciseId,
+      sets: next
+        .filter((row) => row.done)
+        .map((row) => {
+          const count = parseDecimal(row.count) ?? 1;
+          return {
+            weightKg: parseDecimal(row.weight),
+            reps: timed ? 1 : count,
+            durationSeconds: timed ? count : null,
+            rpe: parseDecimal(row.rpe),
+          };
+        }),
+    });
   }
 
   function toggle(index: number) {
     const row = rows[index]!;
     if (row.done) {
-      persist(
-        rows.map((r, i) => (i === index ? { ...r, done: false } : r)),
-        rows,
-      );
+      persist(rows.map((r, i) => (i === index ? { ...r, done: false } : r)));
       return;
     }
 
@@ -235,7 +231,10 @@ function ExerciseBlock({
       toast.error(`Satz ${index + 1}: ${unit} müssen eine ganze Zahl sein`);
       return;
     }
-    if (weight != null && (Number.isNaN(weight) || weight > 1000)) {
+    if (
+      weight != null &&
+      (Number.isNaN(weight) || weight < 0 || weight > 1000)
+    ) {
       toast.error(`Satz ${index + 1}: Gewicht ist keine Zahl — z. B. 62,5`);
       return;
     }
@@ -250,7 +249,6 @@ function ExerciseBlock({
           ? { ...r, weight: weightText, count: countText, done: true }
           : r,
       ),
-      rows,
     );
   }
 
@@ -265,7 +263,7 @@ function ExerciseBlock({
     );
     // Changing a saved set takes its tick away, and the save with it: the log
     // never holds a number other than the one on screen.
-    if (wasDone) persist(next, rows);
+    if (wasDone) persist(next);
     else setRows(next);
   }
 
@@ -313,10 +311,10 @@ function ExerciseBlock({
         </button>
       </header>
 
-      {records.length > 0 && (
+      {entry.records.length > 0 && (
         <p className="text-good mx-4 mt-2 flex items-center gap-1.5 text-xs font-medium">
           <Trophy className="size-3.5 shrink-0" aria-hidden />
-          Rekord: {recordText(records)}
+          Rekord: {recordText(entry.records)}
         </p>
       )}
 
@@ -368,7 +366,6 @@ function ExerciseBlock({
               <button
                 type="button"
                 onClick={() => toggle(index)}
-                disabled={save.isPending}
                 aria-pressed={row.done}
                 aria-label={
                   row.done
@@ -376,7 +373,7 @@ function ExerciseBlock({
                     : `Satz ${index + 1} abhaken und speichern`
                 }
                 className={cn(
-                  "focus-visible:ring-ring flex size-11 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60",
+                  "focus-visible:ring-ring flex size-11 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-none",
                   row.done
                     ? "bg-good border-good text-card"
                     : "border-input text-muted-foreground hover:border-good hover:text-good",
@@ -589,22 +586,28 @@ export function StrengthLog({
   const [planned, setPlanned] = useState<Record<string, number>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [routineName, setRoutineName] = useState("");
+  const { queue, stalled, epoch } = useSyncExternalStore(
+    subscribe,
+    getQueueState,
+    getServerQueueState,
+  );
 
   const day = useQuery(
-    trpc.strength.day.queryOptions(
-      { date, pending },
-      { placeholderData: keepPreviousData },
-    ),
+    // No retries: the catalogue and the last known day stand in at once.
+    trpc.strength.day.queryOptions({ date, pending }, { retry: false }),
   );
+  const catalogue = useQuery(trpc.strength.exercises.queryOptions());
   const routines = useQuery(trpc.strength.routines.queryOptions());
   const overview = useQuery(trpc.strength.overview.queryOptions());
+
+  // The last day the server returned. Adding an exercise asks for the day
+  // again, and without a connection that request fails with nothing to show.
+  const [known, setKnown] = useState(day.data);
+  if (day.data && day.data !== known) setKnown(day.data);
 
   const refresh = () =>
     void queryClient.invalidateQueries(trpc.strength.pathFilter());
 
-  const remove = useMutation(
-    trpc.strength.logExercise.mutationOptions({ onSuccess: refresh }),
-  );
   const saveRoutine = useMutation(
     trpc.strength.saveRoutine.mutationOptions({
       onSuccess: () => {
@@ -632,7 +635,48 @@ export function StrengthLog({
     }),
   );
 
-  const entries = useMemo(() => day.data ?? [], [day.data]);
+  // The server's day with the queue laid over it: sets still waiting to be
+  // sent count as logged. An exercise the server cannot be asked about is
+  // shown from the catalogue, without its previous session — but only then:
+  // with a connection the block waits for the day, which says how many sets
+  // there were last time.
+  const unreachable = stalled || !day.isFetching;
+  const entries = useMemo(() => {
+    const base = day.data ?? known ?? [];
+    const waiting = Object.values(queue).filter((log) => log.date === date);
+    const ids = new Set([
+      ...base.map((e) => e.exerciseId),
+      ...pending,
+      ...waiting.map((log) => log.exerciseId),
+    ]);
+    return [...ids].flatMap((exerciseId): DayEntry[] => {
+      const exercise = catalogue.data?.find((e) => e.id === exerciseId);
+      const entry =
+        base.find((e) => e.exerciseId === exerciseId) ??
+        (unreachable &&
+          exercise && {
+            exerciseId,
+            name: exercise.name,
+            pattern: exercise.pattern,
+            sets: [],
+            previous: null,
+            records: [],
+          });
+      if (!entry) return [];
+      const sets =
+        queue[queueKey({ date, exerciseId })]?.sets.map((set) => ({
+          reps: set.reps,
+          weightKg: set.weightKg ?? null,
+          durationSeconds: set.durationSeconds ?? null,
+          rpe: set.rpe ?? null,
+        })) ?? entry.sets;
+      return sets.length > 0 || pending.includes(exerciseId)
+        ? [{ ...entry, sets }]
+        : [];
+    });
+  }, [day.data, known, queue, date, pending, catalogue.data, unreachable]);
+  const loading = day.isLoading && known === undefined && entries.length === 0;
+  const unsent = Object.keys(queue).length;
   const logged = entries.filter((e) => e.sets.length > 0);
   const totals = logged.reduce(
     (sum, e) => ({
@@ -660,12 +704,22 @@ export function StrengthLog({
         </p>
       )}
 
-      {day.isLoading ? (
+      {stalled && unsent > 0 && (
+        <p role="status" className="text-caution text-sm text-pretty">
+          Keine Verbindung. {unsent}{" "}
+          {unsent === 1 ? "Übung ist" : "Übungen sind"} auf diesem Gerät
+          gespeichert und {unsent === 1 ? "wird" : "werden"} nachgetragen,
+          sobald Pacer wieder erreichbar ist.
+        </p>
+      )}
+
+      {loading ? (
         <div className="panel bg-muted h-48 animate-pulse" aria-busy="true" />
       ) : (
         entries.map((entry) => (
           <ExerciseBlock
-            key={entry.exerciseId}
+            // A refused save moves the epoch: every block re-reads its rows.
+            key={`${entry.exerciseId}:${epoch}`}
             entry={entry}
             date={date}
             plannedSets={planned[entry.exerciseId]}
@@ -678,14 +732,14 @@ export function StrengthLog({
             onRemove={() => {
               setPending((p) => p.filter((id) => id !== entry.exerciseId));
               if (entry.sets.length > 0) {
-                remove.mutate({ date, exerciseId: entry.exerciseId, sets: [] });
+                enqueue({ date, exerciseId: entry.exerciseId, sets: [] });
               }
             }}
           />
         ))
       )}
 
-      {!day.isLoading && entries.length === 0 && (
+      {!loading && entries.length === 0 && (
         <section className="panel p-5">
           <h2 className="font-medium">Noch nichts eingetragen</h2>
           <p className="text-muted-foreground mt-1 text-sm text-pretty">
