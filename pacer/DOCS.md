@@ -82,6 +82,18 @@ fetches up to 6 years of historical data.
 | `sync_interval_minutes` | integer | `60` | No | Garmin data sync frequency in minutes (5 – 1440) |
 | `meeting_lookback_days` | integer | `30` | No | How far back the Stress Board pulls linked-calendar events (1 – 365). Raise it (e.g. `90`) to backfill more history for better per-person stats — Garmin HR is fetched per event-date and cached, so a wider window just lengthens the first run |
 
+### Options after a reinstall
+
+Home Assistant forgets an add-on's options when it is uninstalled. Pacer
+keeps a copy in its config folder (`/addon_configs/<slug>/options.json`)
+and puts it back on the first start of a fresh install, so API keys and the
+rest do not have to be typed in again. Anything you enter before that first
+start wins over the copy.
+
+The copy holds the same secrets as the options page. To start clean, tick
+the option to delete the add-on's configuration when uninstalling, or
+delete the file.
+
 ## Garmin Authentication Troubleshooting
 
 | Problem | Solution |

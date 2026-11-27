@@ -323,6 +323,7 @@ every sync and on shutdown.
 |---|---|---|
 | Daily metrics, activities, VO2max, profile, readiness | PostgreSQL `/data/` | `/share/pacer/pacer.sql.gz` |
 | Garmin OAuth tokens | `/data/garmin-tokens/` | `/share/pacer/garmin-tokens/` |
+| Add-on options | Supervisor | `/addon_configs/<slug>/options.json`, restored on the first start after a reinstall |
 
 On reinstall with an empty database, Pacer restores the database and tokens
 from `/share/pacer/` automatically — no manual step needed.

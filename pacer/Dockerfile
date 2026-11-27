@@ -82,6 +82,9 @@ RUN cd /app/packages/db && \
 
 # Copy addon rootfs (s6 service, sync script, AI backend lib)
 COPY rootfs /
+# The manifest's option defaults, read when options are restored after a
+# reinstall (rootfs/app/scripts/restore-options.jq).
+COPY config.json /app/addon-config.json
 
 # Ensure s6-overlay init and run scripts are executable
 RUN chmod +x /init 2>/dev/null || true \

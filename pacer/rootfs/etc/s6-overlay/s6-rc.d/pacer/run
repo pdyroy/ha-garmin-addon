@@ -44,6 +44,46 @@ backup_to_share() {
         && bashio::log.info "Backup complete → /share/pacer/"
 }
 
+# ─── Options survive a reinstall ─────────────────────────────────────────────
+# The Supervisor drops an add-on's options on uninstall and wipes /data with
+# them. /config (addon_config) stays unless the user also deletes the
+# configuration, and unlike /share only add-ons that map all_addon_configs
+# can read it — so the copy lives there. It holds the same secrets as the
+# options themselves.
+declare -r OPTIONS_FILE="/data/options.json"
+declare -r OPTIONS_COPY="/config/options.json"
+declare -r OPTIONS_SEEN="/data/.options-seen"
+
+restore_options() {
+    # Only on the first start on a fresh /data: later an emptied option is
+    # the user's choice, not a reinstall.
+    [ ! -e "${OPTIONS_SEEN}" ] && [ -s "${OPTIONS_COPY}" ] && [ -s "${OPTIONS_FILE}" ] || return 0
+    local restored
+    restored=$(jq -cs -f /app/scripts/restore-options.jq \
+        "${OPTIONS_FILE}" "${OPTIONS_COPY}" /app/addon-config.json) || return 0
+    # Through the Supervisor, so the options page shows them as well. It
+    # checks them against the current schema; a copy it refuses is not used.
+    if jq -c '{options: .}' <<<"${restored}" | curl -sf -m 30 -o /dev/null -X POST \
+        -H "Authorization: Bearer ${SUPERVISOR_TOKEN:-}" \
+        -H "Content-Type: application/json" -d @- \
+        http://supervisor/addons/self/options; then
+        echo "${restored}" > "${OPTIONS_FILE}"
+        bashio::log.info "Restored the options of the previous installation from /config"
+    else
+        bashio::log.warning "Could not restore the options of the previous installation — trying again on the next start. Delete options.json from the add-on's config folder to give up on it."
+        return 1
+    fi
+}
+
+# A failed restore leaves the copy alone, so the next start can try again.
+if restore_options; then
+    touch "${OPTIONS_SEEN}"
+    if [ -d /config ] && [ -s "${OPTIONS_FILE}" ]; then
+        (umask 077 && cp "${OPTIONS_FILE}" "${OPTIONS_COPY}") \
+            || bashio::log.warning "Could not save a copy of the options to /config"
+    fi
+fi
+
 # ─── Read add-on configuration ───────────────────────────────────────────────
 GARMIN_EMAIL=$(bashio::config 'garmin_email')
 GARMIN_PASSWORD=$(bashio::config 'garmin_password')
