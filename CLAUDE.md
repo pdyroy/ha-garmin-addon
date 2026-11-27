@@ -118,6 +118,12 @@ The full system is in `docs/design/DESIGN.md`; product context in
   `localStorage`, latest payload per exercise and day), and `OfflineSync` in
   the root layout sends it. The replace semantics are what make the queue
   safe to retry — keep the mutation idempotent.
+- A Garmin activity is imported once and recorded in
+  `garmin_strength_import`. Never derive "already imported" from set rows:
+  the athlete may correct or delete them, and the import would come back.
+- The log form shows one of repetitions or seconds per exercise, but a set
+  can hold both (watch import). A save sends every set of the exercise again,
+  so the row keeps the hidden value (`kept` in `strength/log.tsx`).
 - Records and the 1RM estimate live in `packages/engine/src/
   strength-records/`, run analysis in `packages/engine/src/run-analysis/`.
   Both are pure and unit-tested; change them there, not in a router.
