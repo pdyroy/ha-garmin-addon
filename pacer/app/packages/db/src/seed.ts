@@ -11,10 +11,14 @@ import {
   Activity,
   AdvancedMetric,
   DailyMetric,
+  GarminRaw,
   Intervention,
   JournalEntry,
   Profile,
+  ReadinessScore,
   SessionReport,
+  StrengthRoutine,
+  StrengthSet,
   VO2maxEstimate,
 } from "./schema";
 
@@ -230,6 +234,199 @@ const DOW_PLAN: Record<
 // ---------------------------------------------------------------------------
 // Main seed
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Strength log + run streams (the v3 pages need more than activity summaries)
+// ---------------------------------------------------------------------------
+
+/** Two alternating full-body sessions: [exercise, start kg, sets, reps]. */
+const STRENGTH_PLAN: [string, number | null, number, number][][] = [
+  [
+    ["back-squat", 80, 3, 5],
+    ["bench-press", 62.5, 3, 6],
+    ["barbell-row", 55, 3, 8],
+    ["farmers-carry", 24, 2, 1],
+    ["plank", null, 2, 1],
+  ],
+  [
+    ["deadlift", 100, 3, 5],
+    ["overhead-press", 40, 3, 6],
+    ["pull-up", null, 3, 6],
+    ["bulgarian-split-squat", 16, 3, 8],
+    ["biceps-curl", 12, 2, 12],
+  ],
+];
+
+async function seedStrengthLog(sessions: { date: string; garminId: string }[]) {
+  // Never touch a log that already has sets in it: with FORCE_SEED this
+  // script can run against a database that holds real training.
+  const [existing] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(StrengthSet)
+    .where(sql`user_id = ${USER_ID}`);
+  if (sessions.length === 0 || Number(existing?.count ?? 0) > 0) {
+    console.log("↷ strength log left as it is");
+    return;
+  }
+  await db.insert(StrengthRoutine).values(
+    STRENGTH_PLAN.map((plan, i) => ({
+      userId: USER_ID,
+      name: `Ganzkörper ${"AB"[i]}`,
+      exercises: plan.map(([exerciseId, , sets]) => ({ exerciseId, sets })),
+    })),
+  );
+
+  // The newest session stays out of the log and lands as a Garmin payload
+  // instead, so the import has something to pick up.
+  const logged = sessions.slice(0, -1);
+  const fromWatch = sessions.at(-1);
+
+  let count = 0;
+  for (const [n, session] of logged.entries()) {
+    const plan = STRENGTH_PLAN[n % 2]!;
+    // A slow linear climb with the odd flat week — enough for records to
+    // fall on some sessions and not on others.
+    const step = Math.floor(n / 2) - (n % 5 === 4 ? 1 : 0);
+    const rows = plan.flatMap(([exerciseId, startKg, sets, reps]) =>
+      Array.from({ length: sets }, (_, i) => ({
+        userId: USER_ID,
+        performedAt: new Date(`${session.date}T12:00:00Z`),
+        exerciseId,
+        setIndex: i + 1,
+        reps:
+          startKg == null && exerciseId !== "plank"
+            ? reps + Math.floor(step / 2) - i
+            : exerciseId === "plank" || exerciseId === "farmers-carry"
+              ? 1
+              : Math.max(1, reps - (i === sets - 1 && rng.bool(0.4) ? 1 : 0)),
+        weightKg: startKg == null ? null : startKg + step * 2.5,
+        durationSeconds:
+          exerciseId === "plank"
+            ? 45 + step * 5
+            : exerciseId === "farmers-carry"
+              ? 40
+              : null,
+        rpe: i === sets - 1 ? rng.float(7, 9, 0) : null,
+      })),
+    );
+    await db.insert(StrengthSet).values(rows);
+    count += rows.length;
+  }
+
+  if (fromWatch) {
+    const active = (
+      category: string,
+      name: string,
+      repetitionCount: number,
+      weight: number,
+    ) => ({
+      setType: "ACTIVE",
+      exercises: [{ category, name, probability: 96 }],
+      repetitionCount,
+      weight,
+      duration: 40,
+    });
+    await db
+      .insert(GarminRaw)
+      .values({
+        userId: USER_ID,
+        endpoint: "activity_exercise_sets",
+        scopeKey: fromWatch.garminId,
+        payload: {
+          exerciseSets: [
+            active("SQUAT", "BARBELL_BACK_SQUAT", 5, 97500),
+            { setType: "REST", duration: 120 },
+            active("SQUAT", "BARBELL_BACK_SQUAT", 5, 97500),
+            { setType: "REST", duration: 120 },
+            active("BENCH_PRESS", "BARBELL_BENCH_PRESS", 6, 77500),
+            active("BENCH_PRESS", "BARBELL_BENCH_PRESS", 5, 77500),
+            active("ROW", "BENT_OVER_ROW", 8, 70000),
+            active("OLYMPIC_LIFT", "BARBELL_HANG_CLEAN", 3, 50000),
+          ],
+        },
+      })
+      .onConflictDoNothing();
+  }
+  console.log(`✅ ${count} strength sets inserted, 1 session left for import`);
+}
+
+/**
+ * A Garmin-shaped `activity_details` stream for the most recent runs: one row
+ * every five seconds with heart rate, speed, altitude, distance and cadence.
+ * Pace wanders, the course rolls and the pulse drifts upward, so the run
+ * analysis has something to find.
+ */
+async function seedRunStreams(runs: { id: string; garminId: string }[]) {
+  const keys = [
+    "directTimestamp",
+    "directHeartRate",
+    "directSpeed",
+    "directElevation",
+    "sumDistance",
+    "directDoubleCadence",
+  ];
+  for (const run of runs) {
+    const [activity] = await db
+      .select()
+      .from(Activity)
+      .where(sql`id = ${run.id}`);
+    if (!activity?.distanceMeters || !activity.avgHr) continue;
+
+    const seconds = activity.durationMinutes * 60;
+    const meanSpeed = activity.distanceMeters / seconds;
+    const start = activity.startedAt.getTime();
+    const hilly = (activity.elevationGain ?? 0) > 100;
+    const rows = [];
+    let distance = 0;
+    for (let t = 0; t <= seconds; t += 5) {
+      const progress = t / seconds;
+      const slope = Math.sin(progress * Math.PI * (hilly ? 6 : 3));
+      const speed =
+        meanSpeed *
+        (1 + 0.05 * Math.sin(t / 97) - (hilly ? 0.08 : 0.03) * slope) *
+        (progress > 0.75 ? 0.97 : 1.01);
+      if (t > 0) distance += speed * 5;
+      rows.push({
+        metrics: [
+          start + t * 1000,
+          Math.round(
+            activity.avgHr * (0.9 + 0.14 * progress) +
+              3 * slope +
+              rng.float(-1.5, 1.5, 1),
+          ),
+          Number(speed.toFixed(3)),
+          Number(
+            (
+              120 +
+              (hilly ? 22 : 6) *
+                (1 - Math.cos(progress * Math.PI * (hilly ? 6 : 3)))
+            ).toFixed(1),
+          ),
+          Number(distance.toFixed(1)),
+          Math.round(
+            (activity.avgCadence ?? 168) + 4 * (speed / meanSpeed - 1) * 20,
+          ),
+        ],
+      });
+    }
+    await db
+      .insert(GarminRaw)
+      .values({
+        userId: USER_ID,
+        endpoint: "activity_details",
+        scopeKey: run.garminId,
+        payload: {
+          metricDescriptors: keys.map((key, metricsIndex) => ({
+            key,
+            metricsIndex,
+          })),
+          activityDetailMetrics: rows,
+        },
+      })
+      .onConflictDoNothing();
+  }
+  console.log(`✅ ${runs.length} run streams inserted`);
+}
+
 async function seed() {
   // Safety check: refuse to seed if real data exists
   const existing = await db
@@ -315,6 +512,7 @@ async function seed() {
     date: string;
     actType: ActivityType;
     load: number;
+    garminId: string;
   }[] = [];
 
   // Garmin records a VO2max estimate after a qualifying outdoor run (12+ min
@@ -486,7 +684,13 @@ async function seed() {
       .returning({ id: Activity.id });
 
     if (inserted) {
-      insertedActivities.push({ id: inserted.id, date, actType, load });
+      insertedActivities.push({
+        id: inserted.id,
+        date,
+        actType,
+        load,
+        garminId,
+      });
       if (vo2maxEstimate !== null) {
         vo2maxReadings.push({
           date,
@@ -498,6 +702,13 @@ async function seed() {
   }
 
   console.log(`✅ ${insertedActivities.length} activities inserted`);
+
+  await seedStrengthLog(
+    insertedActivities.filter((a) => a.actType === "strength"),
+  );
+  await seedRunStreams(
+    insertedActivities.filter((a) => a.actType?.endsWith("_run")).slice(-8),
+  );
 
   // --- VO2max estimates (historical tracking) ---
   // garmin_official readings are tied to qualifying runs (above); a parallel
@@ -607,6 +818,34 @@ async function seed() {
     await db.insert(DailyMetric).values(m).onConflictDoNothing();
   }
   console.log(`✅ ${dailyMetrics.length} daily metrics inserted`);
+
+  // Past readiness scores, so today's can be drawn against a usual range.
+  // Today's own row is left to the app, which computes it from the metrics.
+  const today = dateStr(0);
+  for (const m of dailyMetrics.filter((d) => d.date < today)) {
+    const score = Math.round(
+      Math.min(
+        95,
+        Math.max(30, m.sleepScore * 0.6 + (m.hrv - 40) * 0.8 + rng.int(-4, 4)),
+      ),
+    );
+    await db
+      .insert(ReadinessScore)
+      .values({
+        userId: USER_ID,
+        date: m.date,
+        score,
+        zone:
+          score >= 80
+            ? "prime"
+            : score >= 60
+              ? "high"
+              : score >= 40
+                ? "moderate"
+                : "low",
+      })
+      .onConflictDoNothing();
+  }
 
   // --- Journal Entries (~5x/week: skip Thu & Fri) ---
   const journalDays = days.filter(

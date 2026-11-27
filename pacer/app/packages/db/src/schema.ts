@@ -335,6 +335,11 @@ export const StrengthSet = pgTable(
     durationSeconds: t.integer(),
     /** Borg CR10 rating of perceived exertion, 1-10. Optional. */
     rpe: t.doublePrecision(),
+    /**
+     * Set when the row was imported from a Garmin strength activity rather
+     * than typed in: the import skips activities that already have rows.
+     */
+    garminActivityId: t.varchar({ length: 100 }),
     createdAt: t.timestamp().defaultNow().notNull(),
   }),
   (table) => [
@@ -358,6 +363,41 @@ export const CreateStrengthSetSchema = createInsertSchema(StrengthSet, {
   userId: true,
   createdAt: true,
 });
+
+// ---------------------------------------------------------------------------
+// Strength: the athlete's own exercises and saved routines
+// ---------------------------------------------------------------------------
+//
+// The built-in catalogue lives in code (@acme/engine). A row here is an
+// exercise the athlete added; logged sets reference it as `custom-<id>`.
+export const CustomExercise = pgTable(
+  "custom_exercise",
+  (t) => ({
+    id: t.uuid().notNull().primaryKey().defaultRandom(),
+    userId: t.text().notNull(),
+    name: t.varchar({ length: 80 }).notNull(),
+    /** One of MOVEMENT_PATTERNS, or null for isolation work. */
+    pattern: t.varchar({ length: 30 }),
+    createdAt: t.timestamp().defaultNow().notNull(),
+  }),
+  (table) => [index("custom_exercise_user_idx").on(table.userId)],
+);
+
+/** A session template: which exercises, and how many sets of each. */
+export const StrengthRoutine = pgTable(
+  "strength_routine",
+  (t) => ({
+    id: t.uuid().notNull().primaryKey().defaultRandom(),
+    userId: t.text().notNull(),
+    name: t.varchar({ length: 80 }).notNull(),
+    exercises: t
+      .jsonb()
+      .$type<{ exerciseId: string; sets: number }[]>()
+      .notNull(),
+    createdAt: t.timestamp().defaultNow().notNull(),
+  }),
+  (table) => [index("strength_routine_user_idx").on(table.userId)],
+);
 
 // ---------------------------------------------------------------------------
 // Chat Messages
