@@ -113,3 +113,9 @@ export function shiftIsoDay(isoDay: string, deltaDays: number): string {
   d.setUTCDate(d.getUTCDate() + deltaDays);
   return d.toISOString().split("T")[0]!;
 }
+
+/** Monday of the week a `YYYY-MM-DD` day falls in. */
+export function weekStartOf(isoDay: string): string {
+  const d = new Date(`${isoDay}T12:00:00Z`);
+  return shiftIsoDay(isoDay, -((d.getUTCDay() + 6) % 7));
+}

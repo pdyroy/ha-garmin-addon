@@ -14,7 +14,7 @@ import {
 } from "@acme/engine";
 
 import { humanizeActivityName } from "../lib/humanize";
-import { dayInTimezone, resolveTimezone } from "../lib/timezone";
+import { dayInTimezone, resolveTimezone, weekStartOf } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
 export interface ActivityWeather {
@@ -216,13 +216,6 @@ function isRun(sportType: string | null | undefined): boolean {
   return sportType?.toLowerCase().includes("run") ?? false;
 }
 
-/** Monday of the week a YYYY-MM-DD day falls in. */
-function weekStart(day: string): string {
-  const d = new Date(`${day}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
-}
-
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -262,6 +255,13 @@ export function humanizeActivityRow<
       ? humanizeActivityName(activity.subType)
       : activity.subType,
   };
+}
+
+/** A best time over one distance and the run it was found in. */
+export interface RunEffort {
+  seconds: number;
+  id: string;
+  day: string;
 }
 
 /**
@@ -333,12 +333,12 @@ export async function loadRunOverview(
 
   // Weekly totals, oldest first, empty weeks included.
   const today = dayInTimezone(new Date(), timezone);
-  const thisWeek = weekStart(today);
+  const thisWeek = weekStartOf(today);
   const weeks = Array.from({ length: weekCount }, (_, i) => {
     const start = new Date(`${thisWeek}T12:00:00Z`);
     start.setUTCDate(start.getUTCDate() - (weekCount - 1 - i) * 7);
     const key = start.toISOString().slice(0, 10);
-    const inWeek = runs.filter((r) => weekStart(r.day) === key);
+    const inWeek = runs.filter((r) => weekStartOf(r.day) === key);
     return {
       weekStart: key,
       runs: inWeek.length,
@@ -350,30 +350,40 @@ export async function loadRunOverview(
 
   // Best efforts: all-time, and inside the selected window for contrast.
   const windowStart = weeks[0]!.weekStart;
-  const records = BEST_EFFORT_DISTANCES.map((distanceM) => {
-    let allTime: { seconds: number; id: string; day: string } | null = null;
-    let recent: { seconds: number; id: string; day: string } | null = null;
-    for (const run of runs) {
-      const track =
-        run.laps && run.laps.length > 0
-          ? trackFromLaps(run.laps)
-          : [
-              { t: 0, d: 0 },
-              { t: run.seconds, d: run.distanceMeters },
-            ];
-      const effort = bestEfforts(track, [distanceM])[0];
-      if (!effort) continue;
+  const best = new Map<
+    number,
+    { allTime: RunEffort | null; recent: RunEffort | null }
+  >();
+  for (const run of runs) {
+    const track =
+      run.laps && run.laps.length > 0
+        ? trackFromLaps(run.laps)
+        : [
+            { t: 0, d: 0 },
+            { t: run.seconds, d: run.distanceMeters },
+          ];
+    for (const effort of bestEfforts(track)) {
       const entry = { seconds: effort.seconds, id: run.id, day: run.day };
-      if (!allTime || effort.seconds < allTime.seconds) allTime = entry;
+      const slot = best.get(effort.distanceM) ?? {
+        allTime: null,
+        recent: null,
+      };
+      best.set(effort.distanceM, slot);
+      if (!slot.allTime || entry.seconds < slot.allTime.seconds) {
+        slot.allTime = entry;
+      }
       if (
         run.day >= windowStart &&
-        (!recent || effort.seconds < recent.seconds)
+        (!slot.recent || entry.seconds < slot.recent.seconds)
       ) {
-        recent = entry;
+        slot.recent = entry;
       }
     }
-    return { distanceM, allTime, recent };
-  }).filter((r) => r.allTime != null);
+  }
+  const records = BEST_EFFORT_DISTANCES.flatMap((distanceM) => {
+    const slot = best.get(distanceM);
+    return slot ? [{ distanceM, ...slot }] : [];
+  });
 
   const inWindow = runs.filter((r) => r.day >= windowStart);
 
@@ -386,7 +396,7 @@ export async function loadRunOverview(
   const toDate = weeks.slice(-5, -1).map((week) => {
     const upToToday = runs.filter(
       (r) =>
-        weekStart(r.day) === week.weekStart &&
+        weekStartOf(r.day) === week.weekStart &&
         weekdayIndex(r.day) <= todayIndex,
     );
     return {

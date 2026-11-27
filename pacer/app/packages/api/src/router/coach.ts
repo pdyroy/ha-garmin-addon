@@ -41,6 +41,7 @@ import {
   resolveTimezone,
   shiftIsoDay,
   todayInTimezone,
+  weekStartOf,
 } from "../lib/timezone";
 import { protectedProcedure } from "../trpc";
 
@@ -86,14 +87,6 @@ function toIsoDay(value: Date | string | null | undefined): string | null {
   if (value == null) return null;
   if (typeof value === "string") return value;
   return value.toISOString().slice(0, 10);
-}
-
-function weekStartFor(isoDay: string): string {
-  const date = new Date(`${isoDay}T12:00:00Z`);
-  const jsDay = date.getUTCDay();
-  const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
-  date.setUTCDate(date.getUTCDate() + mondayOffset);
-  return date.toISOString().slice(0, 10);
 }
 
 function mapReadinessZone(
@@ -688,7 +681,7 @@ export const coachRouter = {
         where: eq(Profile.userId, userId),
       });
       const date = input.date ?? todayInTimezone(profile?.timezone);
-      const weekStart = weekStartFor(date);
+      const weekStart = weekStartOf(date);
 
       const [
         readiness,
