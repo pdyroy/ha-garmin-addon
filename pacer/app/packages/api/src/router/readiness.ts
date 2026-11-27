@@ -1,5 +1,6 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 
+import type { db as Database } from "@acme/db/client";
 import type { DailyMetricInput, ReadinessZone } from "@acme/engine";
 import { and, desc, eq, gte } from "@acme/db";
 import {
@@ -329,77 +330,84 @@ const FINDING_METRICS: {
   },
 ];
 
+/**
+ * Last night's measurements on the athlete's own normal range — the table on
+ * Heute, and what the coach is told so both say the same thing.
+ */
+export async function loadFindings(db: typeof Database, userId: string) {
+  const today = localIsoDay(0);
+  const [rows, scores] = await Promise.all([
+    db.query.DailyMetric.findMany({
+      where: and(
+        eq(DailyMetric.userId, userId),
+        gte(DailyMetric.date, localIsoDay(RANGE_DAYS)),
+      ),
+      orderBy: desc(DailyMetric.date),
+    }),
+    db.query.ReadinessScore.findMany({
+      where: and(
+        eq(ReadinessScore.userId, userId),
+        gte(ReadinessScore.date, localIsoDay(RANGE_DAYS)),
+      ),
+      columns: { date: true, score: true },
+    }),
+  ]);
+  // Where the readiness score itself usually sits, so today's can be read
+  // against it like every other value. The reference value is irrelevant:
+  // only the range is used.
+  const usualReadiness = assessAgainstRange(
+    0,
+    scores.filter((s) => s.date < today).map((s) => s.score),
+    "higherIsBetter",
+  ).range;
+
+  // Last night's data may not have synced yet; yesterday's row is still
+  // worth showing as long as the table says which day it is from.
+  const current = rows.find((r) => r.date <= today);
+  if (!current || current.date < localIsoDay(1)) {
+    return { date: null, findings: [], outside: 0, usualReadiness };
+  }
+  const history = rows.filter((r) => r.date < current.date);
+
+  const findings = FINDING_METRICS.flatMap((metric) => {
+    const value = metric.read(current);
+    if (value == null) return [];
+    const past = history.flatMap((r) => {
+      const v = metric.read(r);
+      return v == null ? [] : [v];
+    });
+    return [
+      {
+        key: metric.key,
+        label: metric.label,
+        unit: metric.unit,
+        digits: metric.digits,
+        ...assessAgainstRange(value, past, metric.direction),
+        // The scale the range bar is drawn on: everything seen recently.
+        scale: {
+          min: Math.min(value, ...past),
+          max: Math.max(value, ...past),
+        },
+      },
+    ];
+  });
+
+  return {
+    date: current.date,
+    findings,
+    outside: findings.filter((f) => f.deviation !== "none").length,
+    usualReadiness,
+  };
+}
+
 export const readinessRouter = {
   /**
    * Today's measurements, each against the athlete's own normal range of the
    * preceding four weeks. A metric the watch does not record is left out.
    */
-  getFindings: protectedProcedure.query(async ({ ctx }) => {
-    const today = localIsoDay(0);
-    const userId = ctx.session.user.id;
-    const [rows, scores] = await Promise.all([
-      ctx.db.query.DailyMetric.findMany({
-        where: and(
-          eq(DailyMetric.userId, userId),
-          gte(DailyMetric.date, localIsoDay(RANGE_DAYS)),
-        ),
-        orderBy: desc(DailyMetric.date),
-      }),
-      ctx.db.query.ReadinessScore.findMany({
-        where: and(
-          eq(ReadinessScore.userId, userId),
-          gte(ReadinessScore.date, localIsoDay(RANGE_DAYS)),
-        ),
-        columns: { date: true, score: true },
-      }),
-    ]);
-    // Where the readiness score itself usually sits, so today's can be read
-    // against it like every other value. The reference value is irrelevant:
-    // only the range is used.
-    const usualReadiness = assessAgainstRange(
-      0,
-      scores.filter((s) => s.date < today).map((s) => s.score),
-      "higherIsBetter",
-    ).range;
-
-    // Last night's data may not have synced yet; yesterday's row is still
-    // worth showing as long as the table says which day it is from.
-    const current = rows.find((r) => r.date <= today);
-    if (!current || current.date < localIsoDay(1)) {
-      return { date: null, findings: [], outside: 0, usualReadiness };
-    }
-    const history = rows.filter((r) => r.date < current.date);
-
-    const findings = FINDING_METRICS.flatMap((metric) => {
-      const value = metric.read(current);
-      if (value == null) return [];
-      const past = history.flatMap((r) => {
-        const v = metric.read(r);
-        return v == null ? [] : [v];
-      });
-      return [
-        {
-          key: metric.key,
-          label: metric.label,
-          unit: metric.unit,
-          digits: metric.digits,
-          ...assessAgainstRange(value, past, metric.direction),
-          // The scale the range bar is drawn on: everything seen recently.
-          scale: {
-            min: Math.min(value, ...past),
-            max: Math.max(value, ...past),
-          },
-        },
-      ];
-    });
-
-    return {
-      date: current.date,
-      findings,
-      outside: findings.filter((f) => f.deviation !== "none").length,
-      usualReadiness,
-    };
-  }),
+  getFindings: protectedProcedure.query(({ ctx }) =>
+    loadFindings(ctx.db, ctx.session.user.id),
+  ),
 
   getToday: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;

@@ -7,7 +7,7 @@ import type {
   HrvRhrDailyPoint,
   MovementPattern,
 } from "@acme/engine";
-import { and, desc, eq, gte, inArray, sql } from "@acme/db";
+import { and, asc, desc, eq, gte, inArray, sql } from "@acme/db";
 import {
   Activity,
   AdvancedMetric,
@@ -23,21 +23,26 @@ import {
   VO2maxEstimate,
 } from "@acme/db/schema";
 import {
+  analyzeRun,
   classifyHrvRhrQuadrant,
   computeACWR,
   computeCoverage,
   computeHrvBaselineStatus,
+  computeRecords,
   computeSleepRegularityIndex,
   computeStrainScore,
   computeTrainingLoads,
   countConsecutiveHardDays,
   findExercise,
   getLatestNightSignal,
+  groupSessions,
   PATTERN_LABELS,
   predictRaceTimesAdaptive,
 } from "@acme/engine";
 
+import { loadRunOverview, parseStream, runSamples } from "../router/activity";
 import { aggregateDailyLoads } from "../router/analytics";
+import { loadFindings } from "../router/readiness";
 import { humanizeActivityName } from "./humanize";
 import { isMemoryEnabled, renderHistoryBlock, retrieveHistory } from "./memory";
 import {
@@ -151,6 +156,24 @@ export function selectMostRecentRun(
   return candidates.find(isRun) ?? candidates[0] ?? all.find(isRun) ?? all[0];
 }
 
+/** "22:30", "1:45:10" — a time over a distance. */
+function fmtClock(seconds: number): string {
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+function distanceLabel(meters: number): string {
+  if (meters === 1609.34) return "1 mile";
+  if (meters === 21097.5) return "half marathon";
+  if (meters === 42195) return "marathon";
+  return meters < 1000 ? `${meters} m` : `${meters / 1000} km`;
+}
+
+const km = (meters: number) => (meters / 1000).toFixed(1);
+
 function fmtMin(mins: number | null | undefined): string {
   if (mins == null) return "N/A";
   const h = Math.floor(mins / 60);
@@ -249,6 +272,8 @@ export async function buildDataContext(
     activitiesYtd,
     metrics90,
     strengthSets,
+    findings,
+    runOverview,
   ] = await Promise.all([
     // Last 14 days of daily metrics
     db.query.DailyMetric.findMany({
@@ -378,14 +403,18 @@ export async function buildDataContext(
     // Strength sets logged in the add-on. Garmin records that a strength
     // session happened but nothing about its content, so without these the
     // coach sees "Krafttraining, 45min" and knows nothing about what was
-    // trained. 120 days is what coverage needs to resolve staleness past
-    // the window; the projection is four small columns.
+    // trained. The whole log, oldest first: records are all-time, and the
+    // coach must quote the same ones the Kraft page shows.
+    // ponytail: unbounded read of six small columns — a few thousand rows a
+    // year. Keep records in a table if the log ever gets slow to load here.
     db
       .select({
         performedAt: StrengthSet.performedAt,
         exerciseId: StrengthSet.exerciseId,
         reps: StrengthSet.reps,
         weightKg: StrengthSet.weightKg,
+        durationSeconds: StrengthSet.durationSeconds,
+        rpe: StrengthSet.rpe,
         // Set for the athlete's own exercises, which the catalogue in
         // @acme/engine cannot name or classify.
         customName: CustomExercise.name,
@@ -396,21 +425,29 @@ export async function buildDataContext(
         CustomExercise,
         sql`'custom-' || ${CustomExercise.id}::text = ${StrengthSet.exerciseId}`,
       )
-      .where(
-        and(
-          eq(StrengthSet.userId, userId),
-          gte(StrengthSet.performedAt, new Date(Date.now() - 120 * 86_400_000)),
-        ),
+      .where(eq(StrengthSet.userId, userId))
+      .orderBy(
+        asc(StrengthSet.performedAt),
+        asc(StrengthSet.createdAt),
+        asc(StrengthSet.setIndex),
       ) as Promise<
       {
         performedAt: Date;
         exerciseId: string;
         reps: number;
         weightKg: number | null;
+        durationSeconds: number | null;
+        rpe: number | null;
         customName: string | null;
         customPattern: string | null;
       }[]
     >,
+
+    // The two v3 views the athlete looks at most, computed by the same code
+    // as the pages (Heute and Laufen) so the coach never quotes a different
+    // number. Extras: if one fails, the rest of the context still stands.
+    loadFindings(db, userId).catch(() => null),
+    loadRunOverview(db, userId, 12).catch(() => null),
   ]);
 
   const humanizedActivities10 = humanizeActivities(activities10);
@@ -883,6 +920,7 @@ export async function buildDataContext(
   // exactly the shape of gap it would otherwise fill with invention.
   {
     const STRENGTH_WINDOW_DAYS = 14;
+    const STRENGTH_SESSIONS_SHOWN = 6;
     const coverage = computeCoverage(
       strengthSets.map((set) =>
         set.customName == null
@@ -913,7 +951,7 @@ export async function buildDataContext(
     } else {
       const lines: string[] = [
         `## Strength Training (Movement Patterns, Last ${STRENGTH_WINDOW_DAYS} Days)`,
-        "- Source: sets logged in the add-on by the athlete. Garmin contributes only the session envelope (duration, HR), never the exercises.",
+        "- Source: the strength log in the add-on (page Kraft). Sets are typed in by the athlete or imported from sets recorded on the watch; a Garmin strength activity without such sets contributes only duration and HR.",
         `- Window ${coverage.windowStart} to ${coverage.asOf}: ${coverage.trainingDays} training day(s), ${coverage.patterns.reduce((sum, patternRow) => sum + patternRow.sets, 0)} sets`,
         `- Pattern coverage: ${coverage.coveredCount}/9`,
       ];
@@ -952,36 +990,83 @@ export async function buildDataContext(
         );
       }
 
-      // Heaviest working set per exercise, so load questions have something
-      // concrete to quote instead of the coach estimating a weight.
-      const windowStartMs = Date.parse(`${coverage.windowStart}T00:00:00Z`);
-      const best = new Map<
-        string,
-        { weightKg: number; reps: number; name: string }
-      >();
-      for (const logged of strengthSets) {
-        if (logged.weightKg == null) continue;
-        if (logged.performedAt.getTime() < windowStartMs) continue;
-        const current = best.get(logged.exerciseId);
-        if (!current || logged.weightKg > current.weightKg) {
-          best.set(logged.exerciseId, {
-            weightKg: logged.weightKg,
-            reps: logged.reps,
-            name:
-              findExercise(logged.exerciseId)?.name ??
-              logged.customName ??
-              logged.exerciseId,
-          });
-        }
+      // What was done, session by session, and where each lift stands —
+      // the numbers of the Kraft page, so the coach can reason about
+      // progression and the next session instead of only about coverage.
+      const nameOf = (set: (typeof strengthSets)[number]) =>
+        findExercise(set.exerciseId)?.name ?? set.customName ?? set.exerciseId;
+      const byDay = new Map<string, Map<string, string[]>>();
+      const byExercise = new Map<string, typeof strengthSets>();
+      for (const set of strengthSets) {
+        const day = set.performedAt.toISOString().slice(0, 10);
+        const exercises = byDay.get(day) ?? new Map<string, string[]>();
+        byDay.set(day, exercises);
+        const load = set.weightKg != null ? `${set.weightKg}kg` : "";
+        const done =
+          set.durationSeconds != null
+            ? `${load} ${set.durationSeconds}s`.trim()
+            : load
+              ? `${load} x ${set.reps}`
+              : `${set.reps} reps`;
+        const text = set.rpe != null ? `${done} (RPE ${set.rpe})` : done;
+        exercises.set(nameOf(set), [
+          ...(exercises.get(nameOf(set)) ?? []),
+          text,
+        ]);
+        const sets = byExercise.get(set.exerciseId) ?? [];
+        byExercise.set(set.exerciseId, sets);
+        sets.push(set);
       }
-      if (best.size > 0) {
-        lines.push("- Heaviest logged set per exercise (in window):");
-        for (const entry of [...best.values()].sort(
-          (a, b) => b.weightKg - a.weightKg,
-        )) {
-          lines.push(
-            `  - ${entry.name}: ${entry.weightKg}kg x ${entry.reps} reps`,
-          );
+
+      const recentDays = [...byDay.keys()]
+        .sort()
+        .reverse()
+        .slice(0, STRENGTH_SESSIONS_SHOWN);
+      lines.push(
+        `- Last ${recentDays.length} logged session(s), newest first, every set as "weight x reps":`,
+      );
+      for (const day of recentDays) {
+        const exercises = [...(byDay.get(day) ?? [])].map(
+          ([name, sets]) => `${name}: ${sets.join(", ")}`,
+        );
+        lines.push(`  - ${day} — ${exercises.join(" | ")}`);
+      }
+
+      const standings = [...byExercise.values()]
+        .flatMap((sets) => {
+          const last = groupSessions(sets).at(-1);
+          const first = sets[0];
+          if (!last || !first || last.date < coverage.windowStart) return [];
+          return [{ name: nameOf(first), last, records: computeRecords(sets) }];
+        })
+        .sort((a, b) => b.last.date.localeCompare(a.last.date));
+      if (standings.length > 0) {
+        lines.push(
+          "- Per exercise trained in the window — all-time records from the log, then the latest session. e1RM is the app's estimated one-repetition maximum (Epley, from sets of up to 12 reps):",
+        );
+        for (const { name, last, records } of standings) {
+          const parts: string[] = [];
+          if (records.weight) {
+            parts.push(
+              `heaviest ${records.weight.weightKg}kg x ${records.weight.reps} (${records.weight.date})`,
+            );
+          }
+          if (records.e1rm) {
+            parts.push(
+              `best e1RM ${records.e1rm.e1rmKg.toFixed(1)}kg from ${records.e1rm.weightKg}kg x ${records.e1rm.reps} (${records.e1rm.date})`,
+            );
+          }
+          if (!records.weight && records.reps) {
+            parts.push(`most reps ${records.reps.reps} (${records.reps.date})`);
+          }
+          const latest =
+            last.e1rmKg != null
+              ? `top ${last.topWeightKg}kg, e1RM ${last.e1rmKg.toFixed(1)}kg`
+              : last.topWeightKg != null
+                ? `top ${last.topWeightKg}kg`
+                : `${last.totalReps} reps`;
+          parts.push(`latest session ${last.date}: ${latest}`);
+          lines.push(`  - ${name}: ${parts.join("; ")}`);
         }
       }
       sections.push(lines.join("\n"));
@@ -1028,6 +1113,46 @@ export async function buildDataContext(
     for (const [sport, agg] of ranked) {
       lines.push(
         `- ${sport}: ${agg.count} sessions, ${fmtMin(agg.durationMin)}${agg.distanceKm > 0 ? `, ${agg.distanceKm.toFixed(1)}km` : ""}`,
+      );
+    }
+    sections.push(lines.join("\n"));
+  }
+
+  // 3b2. Running overview — the Laufen page --------------------------------
+  if (runOverview && runOverview.runs.length + runOverview.records.length > 0) {
+    const lines: string[] = ["## Running Overview (page Laufen)"];
+    const thisWeek = runOverview.weeks.at(-1);
+    const before = runOverview.weekToDate;
+    if (thisWeek) {
+      lines.push(
+        `- This week so far (Monday to today): ${km(thisWeek.distanceMeters)}km in ${thisWeek.runs} run(s), longest ${km(thisWeek.longestMeters)}km. The four weeks before, each cut at the same weekday: ${km(before.distance.min)}-${km(before.distance.max)}km, longest run ${km(before.longest.min)}-${km(before.longest.max)}km.`,
+      );
+    }
+    lines.push(
+      `- Distance per week, last ${runOverview.weeks.length} weeks, oldest first, the last one still running (km): ${runOverview.weeks.map((w) => km(w.distanceMeters)).join(", ")}`,
+    );
+    if (runOverview.records.length > 0) {
+      lines.push(
+        "- Best times, read from the laps of recorded runs — training efforts, not race results, and only as fine as the lap length:",
+      );
+      for (const record of runOverview.records) {
+        const { allTime, recent } = record;
+        if (!allTime) continue;
+        const recentNote =
+          recent && recent.id !== allTime.id
+            ? `; best in the last ${runOverview.weeks.length} weeks ${fmtClock(recent.seconds)} (${recent.day})`
+            : recent
+              ? `; set within the last ${runOverview.weeks.length} weeks`
+              : "";
+        lines.push(
+          `  - ${distanceLabel(record.distanceM)}: ${fmtClock(allTime.seconds)} (${allTime.day})${recentNote}`,
+        );
+      }
+    }
+    const lastRun = runOverview.runs.find((r) => r.efficiency != null);
+    if (runOverview.medianEfficiency != null && lastRun?.efficiency != null) {
+      lines.push(
+        `- Aerobic efficiency (metres per minute per heartbeat, higher = more pace for the same pulse): median of the last ${runOverview.weeks.length} weeks ${runOverview.medianEfficiency.toFixed(2)}, latest run ${lastRun.efficiency.toFixed(2)} (${lastRun.day})`,
       );
     }
     sections.push(lines.join("\n"));
@@ -1124,12 +1249,56 @@ export async function buildDataContext(
             perMinutePace: perMinute ?? undefined,
           },
         );
+        // The Laufanalyse of the activity page, from the recorded stream.
+        const stream = parseStream(rawByEndpoint.get("activity_details"));
+        const analysis = stream ? analyzeRun(runSamples(stream)) : null;
+        const analysisLines: string[] = [];
+        if (analysis) {
+          const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
+          analysisLines.push(
+            "",
+            "Stream analysis (pauses removed, as on the activity page):",
+            `- Moving time ${fmtClock(analysis.movingSeconds)} over ${km(analysis.distanceM)}km, pace ${fmtPace(analysis.paceSecPerKm)}/km${
+              analysis.gapSecPerKm != null
+                ? `, grade-adjusted pace ${fmtPace(analysis.gapSecPerKm)}/km`
+                : ""
+            }${analysis.elevGainM != null ? `, ${Math.round(analysis.elevGainM)}m climbed` : ""}`,
+          );
+          if (analysis.splitPct != null) {
+            analysisLines.push(
+              `- Second half vs first half (pace): ${pct(analysis.splitPct)} (negative = second half faster)`,
+            );
+          }
+          if (analysis.paceVariabilityPct != null) {
+            analysisLines.push(
+              `- Pace variability across the kilometres: ${analysis.paceVariabilityPct.toFixed(1)}%`,
+            );
+          }
+          analysisLines.push(
+            analysis.decouplingPct != null
+              ? `- Pa:Hr decoupling: ${pct(analysis.decouplingPct)} (positive = pace per heartbeat fell in the second half)${
+                  analysis.hrDriftBpm != null
+                    ? `, heart-rate drift ${analysis.hrDriftBpm > 0 ? "+" : ""}${Math.round(analysis.hrDriftBpm)} bpm`
+                    : ""
+                }`
+              : "- Pa:Hr decoupling: not computed (needs 20 minutes of movement with heart rate)",
+          );
+          if (analysis.bestEfforts.length > 0) {
+            analysisLines.push(
+              `- Fastest stretches inside this run: ${analysis.bestEfforts
+                .map(
+                  (e) => `${distanceLabel(e.distanceM)} ${fmtClock(e.seconds)}`,
+                )
+                .join(", ")}`,
+            );
+          }
+        }
         sections.push(
           `\n## Concrete Run Details${
             target.type !== "latest"
               ? ` (targeted: ${target.day})`
               : " (most recent)"
-          }\n${digest}`,
+          }\n${digest}${analysisLines.join("\n")}`,
         );
       }
     }
@@ -1237,6 +1406,31 @@ export async function buildDataContext(
         );
     }
     if (lines.length > 1) sections.push(lines.join("\n"));
+  }
+
+  // 6a. Last night against the personal normal range — the table on Heute ---
+  if (findings?.date && findings.findings.length > 0) {
+    const lines: string[] = [
+      `## Last Night vs. Personal Normal Range (table "Messwerte der Nacht" on Heute, row of ${findings.date})`,
+      '- Normal range = mean ± 1 standard deviation of the athlete\'s own previous 28 days. "notable" = outside it on the unfavourable side, "strong" = more than 2 standard deviations from the mean. Outside on the favourable side is not flagged.',
+    ];
+    for (const f of findings.findings) {
+      const unit = f.unit ? ` ${f.unit}` : "";
+      lines.push(
+        f.range
+          ? `- ${f.label}: ${f.value.toFixed(f.digits)}${unit} — normal ${f.range.low.toFixed(f.digits)}-${f.range.high.toFixed(f.digits)}${unit} (${f.range.days} days) → ${f.status}${f.deviation === "none" ? "" : `, ${f.deviation}`}`
+          : `- ${f.label}: ${f.value.toFixed(f.digits)}${unit} — no normal range yet (needs 7 days of history)`,
+      );
+    }
+    lines.push(
+      `- Flagged: ${findings.outside} of ${findings.findings.length} measurements.`,
+    );
+    if (findings.usualReadiness) {
+      lines.push(
+        `- The readiness score itself usually sits between ${Math.round(findings.usualReadiness.low)} and ${Math.round(findings.usualReadiness.high)} (same 28 days).`,
+      );
+    }
+    sections.push(lines.join("\n"));
   }
 
   // 6b. SpO2 Trends (last 7 days) -----------------------------------------
@@ -1698,7 +1892,7 @@ export async function buildDataContext(
               ? ` Good readiness. Proceed with planned training, monitor how you feel.`
               : ` Excellent readiness. Ideal day for quality/hard sessions.`;
       lines.push(
-        `- **Readiness (Dashboard)**: Score ${score}/100 — ${latestReadiness.zone}.${advice}`,
+        `- **Readiness (Heute)**: Score ${score}/100 — ${latestReadiness.zone}.${advice}`,
       );
     }
 

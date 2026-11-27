@@ -1,6 +1,7 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
+import type { db as Database } from "@acme/db/client";
 import type { RunSample } from "@acme/engine";
 import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "@acme/db";
 import { Activity, GarminRaw, Profile } from "@acme/db/schema";
@@ -111,7 +112,7 @@ interface StreamRow {
  * Garmin ships the stream column-oriented: `metricDescriptors` names the
  * columns, `activityDetailMetrics[].metrics` holds one row of values each.
  */
-function parseStream(payload: unknown): StreamRow[] | null {
+export function parseStream(payload: unknown): StreamRow[] | null {
   if (payload == null || typeof payload !== "object") return null;
   const d = payload as Record<string, unknown>;
   const descriptors = d.metricDescriptors;
@@ -193,7 +194,7 @@ function chartSamples(stream: StreamRow[]): ActivitySample[] {
  * Garmin's own running total is used where present; otherwise speed is
  * integrated, which is what the total is anyway.
  */
-function runSamples(stream: StreamRow[]): RunSample[] {
+export function runSamples(stream: StreamRow[]): RunSample[] {
   const samples: RunSample[] = [];
   let d = 0;
   let prevT = stream[0]?.t ?? 0;
@@ -260,6 +261,162 @@ export function humanizeActivityRow<
     subType: activity.subType
       ? humanizeActivityName(activity.subType)
       : activity.subType,
+  };
+}
+
+/**
+ * Running over time: weekly volume, how pace per heartbeat is moving, and
+ * the fastest efforts on record.
+ *
+ * ponytail: best efforts are read from lap boundaries, not from the full
+ * stream — the stream is megabytes per run and only kept for recent ones.
+ * With 1 km auto-laps that is exact to the kilometre and conservative in
+ * between. Persist per-run efforts at sync time if finer ever matters.
+ */
+export async function loadRunOverview(
+  db: typeof Database,
+  userId: string,
+  weekCount: number,
+) {
+  const [profile, rows] = await Promise.all([
+    db.query.Profile.findFirst({
+      where: eq(Profile.userId, userId),
+      columns: { timezone: true },
+    }),
+    db.query.Activity.findMany({
+      where: and(
+        eq(Activity.userId, userId),
+        sql`lower(${Activity.sportType}) like '%run%'`,
+        lte(Activity.startedAt, futureRowCutoff()),
+      ),
+      orderBy: desc(Activity.startedAt),
+      columns: {
+        id: true,
+        startedAt: true,
+        durationMinutes: true,
+        distanceMeters: true,
+        avgHr: true,
+        avgCadence: true,
+        elevationGain: true,
+        aerobicTE: true,
+        laps: true,
+      },
+    }),
+  ]);
+  const timezone = resolveTimezone(profile?.timezone);
+
+  const runs = rows.flatMap((r) => {
+    if (!r.distanceMeters || r.distanceMeters < 500 || r.durationMinutes <= 0) {
+      return [];
+    }
+    const seconds = r.durationMinutes * 60;
+    const speed = r.distanceMeters / seconds;
+    return [
+      {
+        id: r.id,
+        startedAt: r.startedAt,
+        day: dayInTimezone(r.startedAt, timezone),
+        distanceMeters: r.distanceMeters,
+        seconds,
+        paceSecPerKm: seconds / (r.distanceMeters / 1000),
+        avgHr: r.avgHr,
+        avgCadence: r.avgCadence,
+        elevationGain: r.elevationGain,
+        aerobicTE: r.aerobicTE,
+        // Metres per minute per heartbeat: comparable across runs of
+        // different pace, and it rises as aerobic fitness does.
+        efficiency: r.avgHr && r.avgHr > 0 ? (speed * 60) / r.avgHr : null,
+        laps: r.laps,
+      },
+    ];
+  });
+
+  // Weekly totals, oldest first, empty weeks included.
+  const today = dayInTimezone(new Date(), timezone);
+  const thisWeek = weekStart(today);
+  const weeks = Array.from({ length: weekCount }, (_, i) => {
+    const start = new Date(`${thisWeek}T12:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - (weekCount - 1 - i) * 7);
+    const key = start.toISOString().slice(0, 10);
+    const inWeek = runs.filter((r) => weekStart(r.day) === key);
+    return {
+      weekStart: key,
+      runs: inWeek.length,
+      distanceMeters: inWeek.reduce((s, r) => s + r.distanceMeters, 0),
+      seconds: inWeek.reduce((s, r) => s + r.seconds, 0),
+      longestMeters: inWeek.reduce((m, r) => Math.max(m, r.distanceMeters), 0),
+    };
+  });
+
+  // Best efforts: all-time, and inside the selected window for contrast.
+  const windowStart = weeks[0]!.weekStart;
+  const records = BEST_EFFORT_DISTANCES.map((distanceM) => {
+    let allTime: { seconds: number; id: string; day: string } | null = null;
+    let recent: { seconds: number; id: string; day: string } | null = null;
+    for (const run of runs) {
+      const track =
+        run.laps && run.laps.length > 0
+          ? trackFromLaps(run.laps)
+          : [
+              { t: 0, d: 0 },
+              { t: run.seconds, d: run.distanceMeters },
+            ];
+      const effort = bestEfforts(track, [distanceM])[0];
+      if (!effort) continue;
+      const entry = { seconds: effort.seconds, id: run.id, day: run.day };
+      if (!allTime || effort.seconds < allTime.seconds) allTime = entry;
+      if (
+        run.day >= windowStart &&
+        (!recent || effort.seconds < recent.seconds)
+      ) {
+        recent = entry;
+      }
+    }
+    return { distanceM, allTime, recent };
+  }).filter((r) => r.allTime != null);
+
+  const inWindow = runs.filter((r) => r.day >= windowStart);
+
+  // The running week is only as old as today: comparing its total with
+  // four finished weeks would call every Wednesday a slow week. So the
+  // weeks before are cut at the same weekday.
+  const weekdayIndex = (day: string) =>
+    (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const todayIndex = weekdayIndex(today);
+  const toDate = weeks.slice(-5, -1).map((week) => {
+    const upToToday = runs.filter(
+      (r) =>
+        weekStart(r.day) === week.weekStart &&
+        weekdayIndex(r.day) <= todayIndex,
+    );
+    return {
+      distanceMeters: upToToday.reduce((s, r) => s + r.distanceMeters, 0),
+      longestMeters: upToToday.reduce(
+        (m, r) => Math.max(m, r.distanceMeters),
+        0,
+      ),
+    };
+  });
+  const span = (values: number[]) => ({
+    min: Math.min(...values),
+    max: Math.max(...values),
+  });
+
+  return {
+    weeks,
+    records,
+    runs: inWindow.map(({ laps: _laps, ...run }) => run),
+    /** 0 = Monday … 6 = Sunday, in the athlete's zone. */
+    weekday: todayIndex,
+    // This week so far, against the four weeks before it up to the same
+    // weekday — what "a lot" or "little" has to be read against.
+    weekToDate: {
+      distance: span(toDate.map((w) => w.distanceMeters)),
+      longest: span(toDate.map((w) => w.longestMeters)),
+    },
+    medianEfficiency: median(
+      inWindow.flatMap((r) => (r.efficiency != null ? [r.efficiency] : [])),
+    ),
   };
 }
 
@@ -459,167 +616,11 @@ export const activityRouter = {
       });
     }),
 
-  /**
-   * Running over time: weekly volume, how pace per heartbeat is moving, and
-   * the fastest efforts on record.
-   *
-   * ponytail: best efforts are read from lap boundaries, not from the full
-   * stream — the stream is megabytes per run and only kept for recent ones.
-   * With 1 km auto-laps that is exact to the kilometre and conservative in
-   * between. Persist per-run efforts at sync time if finer ever matters.
-   */
   runOverview: protectedProcedure
     .input(z.object({ weeks: z.number().int().min(4).max(104).default(12) }))
-    .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-      const [profile, rows] = await Promise.all([
-        ctx.db.query.Profile.findFirst({
-          where: eq(Profile.userId, userId),
-          columns: { timezone: true },
-        }),
-        ctx.db.query.Activity.findMany({
-          where: and(
-            eq(Activity.userId, userId),
-            sql`lower(${Activity.sportType}) like '%run%'`,
-            lte(Activity.startedAt, futureRowCutoff()),
-          ),
-          orderBy: desc(Activity.startedAt),
-          columns: {
-            id: true,
-            startedAt: true,
-            durationMinutes: true,
-            distanceMeters: true,
-            avgHr: true,
-            avgCadence: true,
-            elevationGain: true,
-            aerobicTE: true,
-            laps: true,
-          },
-        }),
-      ]);
-      const timezone = resolveTimezone(profile?.timezone);
-
-      const runs = rows.flatMap((r) => {
-        if (
-          !r.distanceMeters ||
-          r.distanceMeters < 500 ||
-          r.durationMinutes <= 0
-        ) {
-          return [];
-        }
-        const seconds = r.durationMinutes * 60;
-        const speed = r.distanceMeters / seconds;
-        return [
-          {
-            id: r.id,
-            startedAt: r.startedAt,
-            day: dayInTimezone(r.startedAt, timezone),
-            distanceMeters: r.distanceMeters,
-            seconds,
-            paceSecPerKm: seconds / (r.distanceMeters / 1000),
-            avgHr: r.avgHr,
-            avgCadence: r.avgCadence,
-            elevationGain: r.elevationGain,
-            aerobicTE: r.aerobicTE,
-            // Metres per minute per heartbeat: comparable across runs of
-            // different pace, and it rises as aerobic fitness does.
-            efficiency: r.avgHr && r.avgHr > 0 ? (speed * 60) / r.avgHr : null,
-            laps: r.laps,
-          },
-        ];
-      });
-
-      // Weekly totals, oldest first, empty weeks included.
-      const today = dayInTimezone(new Date(), timezone);
-      const thisWeek = weekStart(today);
-      const weeks = Array.from({ length: input.weeks }, (_, i) => {
-        const start = new Date(`${thisWeek}T12:00:00Z`);
-        start.setUTCDate(start.getUTCDate() - (input.weeks - 1 - i) * 7);
-        const key = start.toISOString().slice(0, 10);
-        const inWeek = runs.filter((r) => weekStart(r.day) === key);
-        return {
-          weekStart: key,
-          runs: inWeek.length,
-          distanceMeters: inWeek.reduce((s, r) => s + r.distanceMeters, 0),
-          seconds: inWeek.reduce((s, r) => s + r.seconds, 0),
-          longestMeters: inWeek.reduce(
-            (m, r) => Math.max(m, r.distanceMeters),
-            0,
-          ),
-        };
-      });
-
-      // Best efforts: all-time, and inside the selected window for contrast.
-      const windowStart = weeks[0]!.weekStart;
-      const records = BEST_EFFORT_DISTANCES.map((distanceM) => {
-        let allTime: { seconds: number; id: string; day: string } | null = null;
-        let recent: { seconds: number; id: string; day: string } | null = null;
-        for (const run of runs) {
-          const track =
-            run.laps && run.laps.length > 0
-              ? trackFromLaps(run.laps)
-              : [
-                  { t: 0, d: 0 },
-                  { t: run.seconds, d: run.distanceMeters },
-                ];
-          const effort = bestEfforts(track, [distanceM])[0];
-          if (!effort) continue;
-          const entry = { seconds: effort.seconds, id: run.id, day: run.day };
-          if (!allTime || effort.seconds < allTime.seconds) allTime = entry;
-          if (
-            run.day >= windowStart &&
-            (!recent || effort.seconds < recent.seconds)
-          ) {
-            recent = entry;
-          }
-        }
-        return { distanceM, allTime, recent };
-      }).filter((r) => r.allTime != null);
-
-      const inWindow = runs.filter((r) => r.day >= windowStart);
-
-      // The running week is only as old as today: comparing its total with
-      // four finished weeks would call every Wednesday a slow week. So the
-      // weeks before are cut at the same weekday.
-      const weekdayIndex = (day: string) =>
-        (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
-      const todayIndex = weekdayIndex(today);
-      const toDate = weeks.slice(-5, -1).map((week) => {
-        const upToToday = runs.filter(
-          (r) =>
-            weekStart(r.day) === week.weekStart &&
-            weekdayIndex(r.day) <= todayIndex,
-        );
-        return {
-          distanceMeters: upToToday.reduce((s, r) => s + r.distanceMeters, 0),
-          longestMeters: upToToday.reduce(
-            (m, r) => Math.max(m, r.distanceMeters),
-            0,
-          ),
-        };
-      });
-      const span = (values: number[]) => ({
-        min: Math.min(...values),
-        max: Math.max(...values),
-      });
-
-      return {
-        weeks,
-        records,
-        runs: inWindow.map(({ laps: _laps, ...run }) => run),
-        /** 0 = Monday … 6 = Sunday, in the athlete's zone. */
-        weekday: todayIndex,
-        // This week so far, against the four weeks before it up to the same
-        // weekday — what "a lot" or "little" has to be read against.
-        weekToDate: {
-          distance: span(toDate.map((w) => w.distanceMeters)),
-          longest: span(toDate.map((w) => w.longestMeters)),
-        },
-        medianEfficiency: median(
-          inWindow.flatMap((r) => (r.efficiency != null ? [r.efficiency] : [])),
-        ),
-      };
-    }),
+    .query(({ ctx, input }) =>
+      loadRunOverview(ctx.db, ctx.session.user.id, input.weeks),
+    ),
 
   getRecent: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;

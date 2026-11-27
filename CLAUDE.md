@@ -58,6 +58,17 @@ selected by the `ai_backend` option:
 | `requesty` | any OpenAI-compatible `ai_base_url` |
 | `none` | rules-based output only; the coach shows the data context instead |
 
+The coach has no tools. Everything it knows is prompt text:
+`lib/agent-prompts.ts` (the four specialists plus the shared grounding
+rules) and `lib/data-context.ts`, which renders the athlete's data anew for
+every message. Sections that mirror a page are built by the page's own
+loader (`loadFindings`, `loadRunOverview`, the engine's `computeRecords` and
+`analyzeRun`), so coach and screen quote the same number. A new metric on a
+page needs both halves: a section in the context and a rule in the prompt
+saying what it means and what it must not be used for. The quality gate
+(`lib/quality-gate.ts`) flags figures in an answer that the context does not
+contain.
+
 The chat router (`router/chat.ts`) never falls back to a second endpoint —
 the prompt carries health data. Ollama is used only for coach-memory
 embeddings (`lib/ollama.ts`), with a single embed model.
