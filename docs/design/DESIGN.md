@@ -38,6 +38,7 @@ once with `light-dark()`. Neutrals carry a faint tint of hue 220–232.
 | Petrol | `--primary` | `oklch(0.46 0.085 215)` | `oklch(0.8 0.09 202)` |
 | Normal range | `--range` | `oklch(0.895 0.04 205)` | `oklch(0.37 0.05 210)` |
 | Rail | `--sidebar` | `oklch(0.235 0.036 222)` | same |
+| Scrim | `--scrim` | `oklch(0.17 0.012 232 / 0.5)` | same |
 
 - **Petrol** is for actions, the current selection and focus. Nothing else.
 - **The rail** (sidebar, mobile bar) is deep petrol in both themes. It is the

@@ -48,6 +48,8 @@
   --border: light-dark(oklch(0.895 0.009 228), oklch(0.305 0.015 230));
   --input: light-dark(oklch(0.84 0.012 228), oklch(0.36 0.018 230));
 
+  /* What dims the page behind a sheet or dialog; dark in both themes. */
+  --scrim: oklch(0.17 0.012 232 / 0.5);
   /* The athlete's normal range, behind a measured value. */
   --range: light-dark(oklch(0.895 0.04 205), oklch(0.37 0.05 210));
 
@@ -122,6 +124,7 @@
   --color-concern: var(--concern);
   --color-info: var(--info);
   --color-range: var(--range);
+  --color-scrim: var(--scrim);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
