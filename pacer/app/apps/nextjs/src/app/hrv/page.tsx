@@ -167,7 +167,7 @@ export default function HrvPage() {
 
         {/* ── Recovery Status Card ── */}
         {isLoading ? (
-          <div className="bg-card animate-pulse rounded-2xl border p-6">
+          <div className="panel animate-pulse p-6">
             <div className="bg-muted mx-auto h-16 w-24 rounded" />
             <div className="bg-muted mx-auto mt-3 h-4 w-48 rounded" />
           </div>
@@ -217,7 +217,7 @@ export default function HrvPage() {
             )}
           </div>
         ) : (
-          <div className="bg-card rounded-2xl border p-6 text-center">
+          <div className="panel p-6 text-center">
             <p className="text-muted-foreground text-sm">
               Noch keine HRV-Daten verfügbar. Trage dein Garmin-Gerät beim
               Schlafen, um HRV-Messwerte zu sammeln.
@@ -228,7 +228,7 @@ export default function HrvPage() {
         {/* ── Quick Stats Row ── */}
         {data?.summary && (
           <div className="grid-metrics">
-            <div className="bg-card rounded-xl border p-3 text-center">
+            <div className="panel p-3 text-center">
               <p className="text-muted-foreground text-xs font-medium">
                 Aktuell
               </p>
@@ -236,7 +236,7 @@ export default function HrvPage() {
                 {fmtNum(data.summary.current, 0)}
               </p>
             </div>
-            <div className="bg-card rounded-xl border p-3 text-center">
+            <div className="panel p-3 text-center">
               <p className="text-muted-foreground text-xs font-medium">
                 7-Tage-Ø
               </p>
@@ -244,7 +244,7 @@ export default function HrvPage() {
                 {fmtNum(data.summary.avg7d, 0)}
               </p>
             </div>
-            <div className="bg-card rounded-xl border p-3 text-center">
+            <div className="panel p-3 text-center">
               <p className="text-muted-foreground text-xs font-medium">
                 Baseline
               </p>
@@ -252,7 +252,7 @@ export default function HrvPage() {
                 {fmtNum(data.summary.baseline, 0)}
               </p>
             </div>
-            <div className="bg-card rounded-xl border p-3 text-center">
+            <div className="panel p-3 text-center">
               <p className="text-muted-foreground text-xs font-medium">CV%</p>
               <p
                 className={cn(
@@ -280,11 +280,11 @@ export default function HrvPage() {
 
         {/* ── Main HRV Chart ── */}
         {isLoading ? (
-          <div className="bg-card animate-pulse rounded-2xl border p-4">
+          <div className="panel animate-pulse p-4">
             <div className="bg-muted h-[260px] rounded" />
           </div>
         ) : chartData.length > 0 ? (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title={`HRV-Trend — ${data?.summary?.daysWithData ?? 0} Messwerte`}
               info="Heart Rate Variability (RMSSD), gemessen von deinem Garmin-Gerät während des Schlafs. Höhere HRV deutet in der Regel auf bessere Erholung und stärkere parasympathische (entspannende) Nervensystemaktivität hin. Der 7-Tage-Durchschnitt glättet Tagesschwankungen, während die 14-Tage-Baseline deine persönliche Norm abbildet. Quelle: Shaffer &amp; Ginsberg (2017). An Overview of HRV Metrics and Norms. Frontiers in Public Health."
@@ -380,7 +380,7 @@ export default function HrvPage() {
 
         {/* ── CV% Trend Chart ── */}
         {cvData.length > 0 && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="HRV-Variabilität (CV%)"
               info="Der Variationskoeffizient (CV%) misst, wie konstant deine HRV über ein rollierendes 7-Tage-Fenster ist. CV% = Standardabweichung / Mittelwert × 100. Unter 10 % deutet auf stabile, gleichbleibende Erholung hin. 10-15 % ist moderat. Über 15 % deutet auf hohen Stress oder unregelmäßige Erholungsmuster hin. Quelle: Plews et al. (2013). Training Adaptation and Heart Rate Variability in Elite Endurance Athletes. Int J Sports Physiol Perform."
@@ -445,7 +445,7 @@ export default function HrvPage() {
 
         {/* ── Range Summary ── */}
         {data?.summary && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Zeitraum-Zusammenfassung"
               info="Statistische Zusammenfassung für den gewählten Zeitraum. Min/Max zeigen die volle Bandbreite deiner HRV-Werte. Tage mit Daten zeigt die Messkonstanz — für die zuverlässigste Analyse strebe tägliche Messwerte an."

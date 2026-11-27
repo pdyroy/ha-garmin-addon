@@ -24,6 +24,7 @@ import {
   Settings,
   Siren,
   Stethoscope,
+  Timer,
   Waypoints,
   Zap,
 } from "lucide-react";
@@ -78,6 +79,7 @@ const navSections: NavSection[] = [
     icon: Activity,
     items: [
       { href: "/training", label: "Belastung", icon: Activity },
+      { href: "/runs", label: "Laufen", icon: Timer },
       { href: "/strength", label: "Kraft", icon: Dumbbell },
       { href: "/zones", label: "HF-Zonen", icon: Gauge, audience: "athlete" },
       {
@@ -197,7 +199,7 @@ export function AppNav() {
   return (
     <nav
       aria-label="Hauptnavigation"
-      className="bg-sidebar border-sidebar-border group ease-out-quart fixed inset-y-0 left-0 z-(--z-nav) hidden flex-col overflow-x-hidden border-r transition-[width,box-shadow] duration-200 sm:flex sm:w-16 sm:focus-within:w-64 sm:focus-within:shadow-xl sm:hover:w-64 sm:hover:shadow-xl lg:w-64 lg:shadow-none! lg:hover:shadow-none"
+      className="rail group ease-out-quart fixed inset-y-0 left-0 z-(--z-nav) hidden flex-col overflow-x-hidden border-r transition-[width,box-shadow] duration-200 sm:flex sm:w-16 sm:focus-within:w-64 sm:focus-within:shadow-xl sm:hover:w-64 sm:hover:shadow-xl lg:w-64 lg:shadow-none! lg:hover:shadow-none"
     >
       <Link
         href="/"
@@ -224,15 +226,15 @@ export function AppNav() {
                 className={cn(
                   "focus-visible:ring-ring flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
                   active
-                    ? "bg-primary/10 text-primary font-medium"
-                    : "text-sidebar-foreground hover:bg-accent hover:text-foreground",
+                    ? "bg-foreground/10 text-foreground font-medium"
+                    : "hover:bg-foreground/5 hover:text-foreground",
                 )}
               >
                 <Icon className="size-[18px] shrink-0" aria-hidden />
                 <span className={reveal}>{section.title}</span>
               </Link>
               {active && section.items.length > 1 && (
-                <ul className="mt-0.5 mb-1.5 ml-[1.375rem] hidden flex-col gap-0.5 border-l pl-3 sm:group-focus-within:flex sm:group-hover:flex lg:flex">
+                <ul className="border-sidebar-border mt-0.5 mb-1.5 ml-[1.375rem] hidden flex-col gap-0.5 border-l pl-3 sm:group-focus-within:flex sm:group-hover:flex lg:flex">
                   {section.items.map((item) => (
                     <li key={item.href}>
                       <Link
@@ -241,8 +243,8 @@ export function AppNav() {
                         className={cn(
                           "focus-visible:ring-ring flex min-h-8 items-center rounded-md px-2 text-[13px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
                           isActive(item.href)
-                            ? "text-foreground font-medium"
-                            : "text-muted-foreground hover:text-foreground",
+                            ? "text-primary font-medium"
+                            : "hover:text-foreground",
                         )}
                       >
                         {item.label}
@@ -256,7 +258,9 @@ export function AppNav() {
         })}
       </ul>
 
-      <div className={cn("space-y-3 border-t p-3", reveal)}>
+      <div
+        className={cn("border-sidebar-border space-y-3 border-t p-3", reveal)}
+      >
         <SyncStatus />
         <div className="flex items-center justify-between gap-2">
           <ThemeToggle />

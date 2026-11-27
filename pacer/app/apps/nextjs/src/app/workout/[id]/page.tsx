@@ -109,7 +109,7 @@ export default function WorkoutDetailPage() {
         <div className="space-y-3">
           <h2 className="text-sm font-medium">Workout-Aufbau</h2>
           {structure.map((block, i) => (
-            <div key={i} className="bg-card rounded-xl border p-4">
+            <div key={i} className="panel p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
                   {block.phase === "warmup"
@@ -131,7 +131,7 @@ export default function WorkoutDetailPage() {
         </div>
 
         {/* Target Metrics */}
-        <div className="bg-card rounded-xl border p-4">
+        <div className="panel p-4">
           <h2 className="mb-3 text-sm font-medium">Zielwerte</h2>
           <div className="grid-metrics text-sm">
             <div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@acme/ui";
+import { Segmented } from "~/components/segmented";
 
 const PRESETS = [
   { label: "7T", days: 7 },
@@ -25,22 +25,12 @@ export function DateRangeSelector({
   className,
 }: DateRangeSelectorProps) {
   return (
-    <div className={cn("flex flex-wrap gap-1.5", className)}>
-      {presets.map((p) => (
-        <button
-          type="button"
-          key={p.days}
-          onClick={() => onChange(p.days)}
-          className={cn(
-            "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-            value === p.days
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground hover:bg-muted/80",
-          )}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Zeitraum"
+      value={value}
+      onChange={onChange}
+      options={presets.map((p) => ({ value: p.days, label: p.label }))}
+      className={className}
+    />
   );
 }

@@ -80,9 +80,9 @@ export default function EnergyPage() {
       >
         <div className="space-y-6">
           {energy.isLoading ? (
-            <div className="bg-card h-72 animate-pulse rounded-2xl border" />
+            <div className="panel h-72 animate-pulse" />
           ) : !bank ? (
-            <div className="bg-card rounded-2xl border p-6 text-center">
+            <div className="panel p-6 text-center">
               <p className="text-muted-foreground text-sm">
                 {data?.energyBank.reason ??
                   "Noch keine Intraday-Daten für diesen Tag."}
@@ -103,7 +103,7 @@ export default function EnergyPage() {
               </div>
 
               {/* ── Kurve ── */}
-              <div className="bg-card rounded-2xl border p-4">
+              <div className="panel p-4">
                 <SectionHeader
                   title="Body Battery im Tagesverlauf"
                   info="Body Battery ist Garmins eigene Schätzung der verfügbaren Energie (Firstbeat-Modell aus HRV, Stress und Aktivität) — eine Modellgröße, keine Messung. Die farbigen Bänder markieren Trainingseinheiten. Quelle: Firstbeat Technologies. Stress and Recovery Analysis Method Based on 24-Hour Heart Rate Variability. White Paper, 2014."
@@ -196,7 +196,7 @@ function Stat({
   muted?: boolean;
 }) {
   return (
-    <div className="bg-card rounded-xl border p-4">
+    <div className="panel p-4">
       <p className="text-sm font-medium">{label}</p>
       <p
         className={cn(
@@ -234,7 +234,7 @@ function SegmentList({
   tone: "good" | "bad";
 }) {
   return (
-    <div className="bg-card rounded-2xl border p-4">
+    <div className="panel p-4">
       <SectionHeader title={title} info={info} className="mb-3" />
       {segments.length === 0 ? (
         <p className="text-muted-foreground text-sm">Nichts Nennenswertes.</p>

@@ -27,6 +27,24 @@ export function fmtInt(value: number | null | undefined): string {
   }).format(value);
 }
 
+/** A load in kilograms: 62,5 and 100, never 62,50 or 100,0. */
+export function fmtKg(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 2 }).format(
+    value,
+  );
+}
+
+/** A duration as m:ss, or h:mm:ss from an hour up — paces and race times. */
+export function fmtClock(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds)) return "—";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
 /** A signed number, for deltas where the direction carries the meaning. */
 export function fmtDelta(value: number | null | undefined, digits = 1): string {
   if (value == null || Number.isNaN(value)) return "—";

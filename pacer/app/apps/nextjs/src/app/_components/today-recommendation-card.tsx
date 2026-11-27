@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 "use client";
 
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Info, LoaderCircle, TriangleAlert } from "lucide-react";
@@ -23,6 +23,8 @@ type RecommendationActionState = NonNullable<
 interface TodayRecommendationCardProps {
   userId: string;
   date?: string;
+  /** Rendered below the actions: the planned session behind the advice. */
+  children?: ReactNode;
 }
 
 const ACTION_LABEL: Record<Recommendation["action"], string> = {
@@ -158,6 +160,7 @@ function RecommendationSkeleton() {
 export function TodayRecommendationCard({
   userId,
   date,
+  children,
 }: TodayRecommendationCardProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -460,6 +463,8 @@ export function TodayRecommendationCard({
           </form>
         </div>
       )}
+
+      {children}
     </section>
   );
 }

@@ -176,7 +176,7 @@ export default function ExportPage() {
         </div>
 
         {/* ── Data Summary ── */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <h2 className="mb-3 text-sm font-medium">Deine Daten</h2>
           {activities.isLoading ? (
             <div className="bg-muted h-12 animate-pulse rounded-lg" />
@@ -207,7 +207,7 @@ export default function ExportPage() {
 
         {/* ── Export Cards ── */}
         <div className="grid-panels">
-          <div className="bg-card space-y-3 rounded-2xl border p-4">
+          <div className="panel space-y-3 p-4">
             <div>
               <p className="font-semibold">Tägliche Metriken</p>
               <p className="text-muted-foreground mt-0.5 text-xs">CSV-Export</p>
@@ -223,7 +223,7 @@ export default function ExportPage() {
             </Button>
           </div>
 
-          <div className="bg-card space-y-3 rounded-2xl border p-4">
+          <div className="panel space-y-3 p-4">
             <div>
               <p className="font-semibold">Aktivitäten</p>
               <p className="text-muted-foreground mt-0.5 text-xs">
@@ -241,7 +241,7 @@ export default function ExportPage() {
             </Button>
           </div>
 
-          <div className="bg-card space-y-3 rounded-2xl border p-4">
+          <div className="panel space-y-3 p-4">
             <div>
               <p className="font-semibold">Journal</p>
               <p className="text-muted-foreground mt-0.5 text-xs">
@@ -259,7 +259,7 @@ export default function ExportPage() {
             </Button>
           </div>
 
-          <div className="bg-card space-y-3 rounded-2xl border p-4">
+          <div className="panel space-y-3 p-4">
             <div>
               <p className="font-semibold">Erweiterte Metriken</p>
               <p className="text-muted-foreground mt-0.5 text-xs">
@@ -277,7 +277,7 @@ export default function ExportPage() {
             </Button>
           </div>
 
-          <div className="bg-card space-y-3 rounded-2xl border p-4">
+          <div className="panel space-y-3 p-4">
             <div>
               <p className="font-semibold">HRV-Analyse</p>
               <p className="text-muted-foreground mt-0.5 text-xs">
@@ -297,7 +297,7 @@ export default function ExportPage() {
         </div>
 
         {/* ── Full JSON Backup ── */}
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
+        <div className="panel space-y-3 p-4">
           <div>
             <h2 className="font-semibold">Vollständiger Datenexport (JSON)</h2>
             <p className="text-muted-foreground mt-0.5 text-sm">
@@ -315,7 +315,7 @@ export default function ExportPage() {
         </div>
 
         {/* ── Import (Coming Soon) ── */}
-        <div className="bg-card space-y-3 rounded-2xl border p-4 opacity-75">
+        <div className="panel space-y-3 p-4 opacity-75">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold">Aus Datei importieren</h2>
             <span className="bg-caution/20 text-caution rounded-full px-2 py-0.5 text-[10px] font-semibold">

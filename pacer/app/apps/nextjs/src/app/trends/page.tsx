@@ -421,10 +421,7 @@ export default function TrendsPage() {
         {summary.isLoading ? (
           <div className="grid-metrics">
             {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="bg-card animate-pulse rounded-xl border p-4"
-              >
+              <div key={i} className="panel animate-pulse p-4">
                 <div className="bg-muted mx-auto h-8 w-14 rounded" />
                 <div className="bg-muted mx-auto mt-2 h-3 w-20 rounded" />
               </div>
@@ -462,7 +459,7 @@ export default function TrendsPage() {
 
         {/* ---- Multi-Metric Overlay Chart ---- */}
         <div className="grid-panels">
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Multi-Metrik-Trend"
               info="Overlay-Diagramm mehrerer Gesundheitskennzahlen auf einer gemeinsamen Zeitachse. Blende Kennzahlen ein oder aus, um Zusammenhänge zu erkennen — sinkt z. B. der Ruhepuls, wenn sich der Schlaf verbessert? Methode: Tageswerte aus der dailyMetrics-Tabelle mit einstellbarem 7- oder 14-Tage gleitendem Durchschnitt. Normalisiert auf eine gemeinsame Skala zum visuellen Vergleich."
@@ -643,7 +640,7 @@ export default function TrendsPage() {
               } | null;
 
               return (
-                <div key={key} className="bg-card rounded-xl border p-4">
+                <div key={key} className="panel p-4">
                   <div className="mb-1 flex items-center gap-2">
                     <span
                       className="h-2.5 w-2.5 rounded-full"
@@ -704,14 +701,11 @@ export default function TrendsPage() {
           {notableChanges.isLoading ? (
             <div className="space-y-2">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="bg-card h-14 animate-pulse rounded-xl border"
-                />
+                <div key={i} className="panel h-14 animate-pulse" />
               ))}
             </div>
           ) : (notableChanges.data ?? []).length === 0 ? (
-            <div className="bg-card rounded-xl border p-4">
+            <div className="panel p-4">
               <p className="text-muted-foreground text-sm">
                 In diesem Zeitraum wurden keine signifikanten Verschiebungen
                 festgestellt.
@@ -728,10 +722,7 @@ export default function TrendsPage() {
               ).map((nc, i) => {
                 const category = splitCategory(nc.description);
                 return (
-                  <div
-                    key={i}
-                    className="bg-card flex items-start gap-3 rounded-xl border p-3"
-                  >
+                  <div key={i} className="panel flex items-start gap-3 p-3">
                     <div className="text-muted-foreground mt-0.5 w-16 shrink-0 text-xs font-medium">
                       <div>
                         {isToday(nc.date)
@@ -788,14 +779,11 @@ export default function TrendsPage() {
             {correlations.isLoading ? (
               <div className="grid-wide">
                 {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="bg-card h-20 animate-pulse rounded-xl border"
-                  />
+                  <div key={i} className="panel h-20 animate-pulse" />
                 ))}
               </div>
             ) : topCorrelations.length === 0 ? (
-              <div className="bg-card rounded-xl border p-4">
+              <div className="panel p-4">
                 <p className="text-muted-foreground text-sm">
                   Noch keine statistisch signifikanten Korrelationen (p &lt;
                   0,05). Mit mehr Daten werden sich Zusammenhänge zeigen, sobald
@@ -868,7 +856,7 @@ function SummaryCard({
   color: string;
 }) {
   return (
-    <div className="bg-card rounded-xl border p-4 text-center">
+    <div className="panel p-4 text-center">
       <div className="flex items-center justify-center gap-1">
         <p className="text-2xl font-bold">
           {value}

@@ -1,5 +1,9 @@
 /*
- * Pacer design tokens (v2).
+ * Pacer design tokens (v3, "Leistungsdiagnostik").
+ *
+ * The interface reads like the report a performance lab hands an athlete:
+ * cool paper, graphite ink, one petrol accent, hairline rules — and every
+ * measurement placed on the athlete's own normal range (--range).
  *
  * Every colour is declared once, as light-dark(<light>, <dark>). The active
  * side follows `color-scheme`: the theme classes set it explicitly, and with
@@ -7,61 +11,65 @@
  * blocked inside the Home Assistant ingress iframe) it falls back to the
  * system preference — no second copy of the dark palette to drift.
  *
- * Neutrals carry a faint tint of the brand hue (352). Status colours are a
+ * Neutrals carry a faint tint of the brand hue (220). Status colours are a
  * fixed vocabulary — good / caution / elevated / concern / info — and mean the
  * same thing on every page; never spend them on decoration.
  */
 :root {
   color-scheme: light dark;
 
-  /* Surfaces: page < card, with a second neutral for the navigation. */
-  --background: light-dark(oklch(0.982 0.004 352), oklch(0.16 0.008 352));
-  --foreground: light-dark(oklch(0.21 0.014 352), oklch(0.965 0.004 352));
-  --card: light-dark(oklch(1 0 0), oklch(0.205 0.01 352));
+  /* Surfaces: paper < sheet, and the petrol rail for navigation. */
+  --background: light-dark(oklch(0.972 0.005 225), oklch(0.17 0.012 232));
+  --foreground: light-dark(oklch(0.25 0.022 235), oklch(0.955 0.006 225));
+  --card: light-dark(oklch(1 0 0), oklch(0.208 0.014 232));
   --card-foreground: var(--foreground);
-  --popover: light-dark(oklch(1 0 0), oklch(0.235 0.012 352));
+  --popover: light-dark(oklch(1 0 0), oklch(0.24 0.016 232));
   --popover-foreground: var(--foreground);
-  --sidebar: light-dark(oklch(0.962 0.006 352), oklch(0.185 0.009 352));
-  --sidebar-foreground: light-dark(oklch(0.36 0.016 352), oklch(0.8 0.01 352));
-  --sidebar-border: var(--border);
+  /* The rail is the same deep petrol in both themes (see the `rail` utility). */
+  --sidebar: oklch(0.235 0.036 222);
+  --sidebar-foreground: oklch(0.84 0.022 215);
+  --sidebar-border: oklch(0.31 0.036 222);
 
-  /* Brand: one accent for actions, selection and focus — nothing else. */
-  --primary: light-dark(oklch(0.54 0.2 352), oklch(0.74 0.15 352));
-  --primary-foreground: light-dark(oklch(0.99 0 0), oklch(0.18 0.03 352));
+  /* Brand: petrol, for actions, selection and focus — nothing else. */
+  --primary: light-dark(oklch(0.46 0.085 215), oklch(0.8 0.09 202));
+  --primary-foreground: light-dark(oklch(0.99 0 0), oklch(0.2 0.035 222));
   --ring: var(--primary);
 
-  --secondary: light-dark(oklch(0.948 0.008 352), oklch(0.26 0.012 352));
+  --secondary: light-dark(oklch(0.948 0.007 225), oklch(0.262 0.016 230));
   --secondary-foreground: light-dark(
-    oklch(0.3 0.016 352),
-    oklch(0.9 0.008 352)
+    oklch(0.31 0.022 235),
+    oklch(0.9 0.008 225)
   );
-  --muted: light-dark(oklch(0.948 0.008 352), oklch(0.255 0.011 352));
+  --muted: light-dark(oklch(0.95 0.006 225), oklch(0.255 0.015 230));
   /* ≥ 4.5:1 against both --background and --card in each theme. */
-  --muted-foreground: light-dark(oklch(0.47 0.016 352), oklch(0.72 0.014 352));
-  --accent: light-dark(oklch(0.94 0.012 352), oklch(0.27 0.014 352));
+  --muted-foreground: light-dark(oklch(0.47 0.02 232), oklch(0.73 0.016 225));
+  --accent: light-dark(oklch(0.938 0.014 215), oklch(0.285 0.022 222));
   --accent-foreground: var(--foreground);
-  --border: light-dark(oklch(0.905 0.01 352), oklch(0.295 0.012 352));
-  --input: light-dark(oklch(0.87 0.012 352), oklch(0.33 0.014 352));
+  --border: light-dark(oklch(0.895 0.009 228), oklch(0.305 0.015 230));
+  --input: light-dark(oklch(0.84 0.012 228), oklch(0.36 0.018 230));
+
+  /* The athlete's normal range, behind a measured value. */
+  --range: light-dark(oklch(0.895 0.04 205), oklch(0.37 0.05 210));
 
   /* Status. Text-safe at full strength; use /10–/20 for tinted fills. */
-  --good: light-dark(oklch(0.5 0.13 152), oklch(0.79 0.15 152));
-  --caution: light-dark(oklch(0.55 0.12 75), oklch(0.84 0.14 85));
-  --elevated: light-dark(oklch(0.56 0.16 48), oklch(0.78 0.15 55));
-  --concern: light-dark(oklch(0.53 0.19 25), oklch(0.72 0.17 22));
-  --info: light-dark(oklch(0.5 0.14 250), oklch(0.76 0.12 245));
+  --good: light-dark(oklch(0.5 0.125 150), oklch(0.8 0.14 152));
+  --caution: light-dark(oklch(0.55 0.115 78), oklch(0.85 0.13 88));
+  --elevated: light-dark(oklch(0.56 0.155 50), oklch(0.79 0.14 58));
+  --concern: light-dark(oklch(0.53 0.19 27), oklch(0.73 0.165 24));
+  --info: light-dark(oklch(0.5 0.14 268), oklch(0.77 0.11 268));
   --destructive: var(--concern);
   --destructive-foreground: oklch(0.99 0 0);
 
   /* Categorical data colours, ordered for maximum adjacent contrast. */
   --chart-1: var(--primary);
-  --chart-2: light-dark(oklch(0.55 0.14 250), oklch(0.74 0.13 250));
-  --chart-3: light-dark(oklch(0.58 0.11 185), oklch(0.78 0.11 185));
-  --chart-4: light-dark(oklch(0.55 0.17 295), oklch(0.75 0.14 295));
-  --chart-5: light-dark(oklch(0.62 0.13 70), oklch(0.82 0.13 80));
-  --chart-grid: light-dark(oklch(0.9 0.008 352), oklch(0.3 0.01 352));
+  --chart-2: light-dark(oklch(0.58 0.15 42), oklch(0.77 0.13 52));
+  --chart-3: light-dark(oklch(0.52 0.14 278), oklch(0.75 0.11 278));
+  --chart-4: light-dark(oklch(0.57 0.115 132), oklch(0.81 0.12 132));
+  --chart-5: light-dark(oklch(0.55 0.15 350), oklch(0.77 0.12 350));
+  --chart-grid: light-dark(oklch(0.905 0.007 228), oklch(0.29 0.013 230));
 
-  --radius: 0.75rem;
-  --shadow-color: light-dark(oklch(0.3 0.03 352 / 0.08), oklch(0 0 0 / 0.4));
+  --radius: 0.375rem;
+  --shadow-color: light-dark(oklch(0.3 0.03 230 / 0.08), oklch(0 0 0 / 0.4));
   --shadow-2xs: 0 1px 1px var(--shadow-color);
   --shadow-xs: 0 1px 2px var(--shadow-color);
   --shadow-sm: 0 1px 2px var(--shadow-color), 0 1px 3px var(--shadow-color);
@@ -113,6 +121,7 @@
   --color-elevated: var(--elevated);
   --color-concern: var(--concern);
   --color-info: var(--info);
+  --color-range: var(--range);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -122,14 +131,15 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-atkinson);
+  --font-mono: var(--font-atkinson-mono);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  /* A report, not a toy: corners stay tight, and 2xl is no rounder than xl. */
+  --radius-sm: calc(var(--radius) - 3px);
+  --radius-md: calc(var(--radius) - 1px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 2px);
 
   --shadow-2xs: var(--shadow-2xs);
   --shadow-xs: var(--shadow-xs);

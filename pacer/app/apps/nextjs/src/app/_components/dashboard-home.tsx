@@ -17,11 +17,12 @@ import { sportIcon, sportLabel } from "~/lib/sport-labels";
 import { useTRPC } from "~/trpc/react";
 import { AdherenceTrendCard } from "./adherence-trend-card";
 import { DailyOutlookCard } from "./daily-outlook-card";
+import { FindingsCard } from "./findings-card";
 import { IngressLink as Link } from "./ingress-link";
-import { ReadinessCard } from "./readiness-card";
+import { ReadinessCard, ReadinessDrivers } from "./readiness-card";
 import { getReadinessComponent } from "./readiness-helpers";
 import { TodayRecommendationCard } from "./today-recommendation-card";
-import { WorkoutCard } from "./workout-card";
+import { PlannedWorkout } from "./workout-card";
 
 type DataQualityStatus = "good" | "missing" | "stale";
 
@@ -92,6 +93,7 @@ export function DashboardHome({ userId }: { userId: string }) {
 
   const readiness = useQuery(trpc.readiness.getToday.queryOptions());
   const workout = useQuery(trpc.workout.getToday.queryOptions());
+  const findings = useQuery(trpc.readiness.getFindings.queryOptions());
   const recentActivities = useQuery(trpc.activity.getRecent.queryOptions());
 
   const adjustMutation = useMutation(
@@ -122,11 +124,13 @@ export function DashboardHome({ userId }: { userId: string }) {
         </p>
       </header>
 
-      {/* The morning question, answered first: how ready, and what to do. */}
+      {/* The morning question, answered first: how ready, and what to do.
+          In source order the recommendation follows the score directly, so a
+          phone shows both before anything else; from xl the recommendation
+          takes the right-hand column next to score and drivers. */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <ReadinessCard
           score={(r?.score as number | undefined) ?? null}
-          zone={(r?.zone as string | undefined) ?? null}
           explanation={(r?.explanation as string | undefined) ?? null}
           confidence={(r?.confidence as number | undefined) ?? null}
           dataQuality={
@@ -137,39 +141,45 @@ export function DashboardHome({ userId }: { userId: string }) {
                 >
               | undefined) ?? null
           }
-          actionSuggestion={(r?.actionSuggestion as string | undefined) ?? null}
           doNotOverinterpret={
             (r?.doNotOverinterpret as boolean | undefined) ?? null
           }
-          components={r ? COMPONENTS.map((c) => toComponent(r, c)) : []}
+          usual={findings.data?.usualReadiness ?? null}
           isLoading={readiness.isLoading}
         />
-        <TodayRecommendationCard userId={userId} />
+        <div className="flex xl:row-span-2 [&>*]:flex-1">
+          <TodayRecommendationCard userId={userId}>
+            <PlannedWorkout
+              id={w?.id as string | undefined}
+              title={(w?.title as string | undefined) ?? null}
+              targetHrZoneLow={
+                (w?.targetHrZoneLow as number | undefined) ?? null
+              }
+              targetHrZoneHigh={
+                (w?.targetHrZoneHigh as number | undefined) ?? null
+              }
+              onAdjust={(direction) => adjustMutation.mutate({ direction })}
+            />
+          </TodayRecommendationCard>
+        </div>
+        {r && (
+          <ReadinessDrivers
+            components={COMPONENTS.map((c) => toComponent(r, c))}
+            actionSuggestion={
+              (r.actionSuggestion as string | undefined) ?? null
+            }
+          />
+        )}
       </div>
 
-      <div className="grid-panels">
+      <FindingsCard />
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <DailyOutlookCard
           targetStrain={
             (r?.targetStrain as TargetStrainBand | undefined) ?? null
           }
           isLoading={readiness.isLoading}
-        />
-        <WorkoutCard
-          id={w?.id as string | undefined}
-          title={(w?.title as string | undefined) ?? null}
-          description={(w?.description as string | undefined) ?? null}
-          sportType={(w?.sportType as string | undefined) ?? null}
-          targetDurationMin={
-            (w?.targetDurationMin as number | undefined) ?? null
-          }
-          targetDurationMax={
-            (w?.targetDurationMax as number | undefined) ?? null
-          }
-          targetHrZoneLow={(w?.targetHrZoneLow as number | undefined) ?? null}
-          targetHrZoneHigh={(w?.targetHrZoneHigh as number | undefined) ?? null}
-          explanation={(w?.explanation as string | undefined) ?? null}
-          isLoading={workout.isLoading}
-          onAdjust={(direction) => adjustMutation.mutate({ direction })}
         />
         <AdherenceTrendCard userId={userId} />
       </div>

@@ -384,13 +384,13 @@ export default function SleepDashboard() {
         {/* Tonight's Recommendation                                         */}
         {/* ================================================================ */}
         {coach.isLoading ? (
-          <div className="bg-card animate-pulse rounded-xl border p-6">
+          <div className="panel animate-pulse p-6">
             <div className="bg-muted h-8 w-48 rounded" />
             <div className="bg-muted mt-3 h-4 w-64 rounded" />
             <div className="bg-muted mt-2 h-4 w-56 rounded" />
           </div>
         ) : coachData ? (
-          <div className="bg-card rounded-xl border p-6">
+          <div className="panel p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-muted-foreground text-sm font-medium">
@@ -441,10 +441,7 @@ export default function SleepDashboard() {
         {history.isLoading ? (
           <div className="grid-metrics">
             {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="bg-card animate-pulse rounded-xl border p-4"
-              >
+              <div key={i} className="panel animate-pulse p-4">
                 <div className="bg-muted mx-auto h-8 w-14 rounded" />
                 <div className="bg-muted mx-auto mt-2 h-3 w-20 rounded" />
               </div>
@@ -492,7 +489,7 @@ export default function SleepDashboard() {
         {/* ================================================================ */}
         {/* Sleep Stages Stacked Bar Chart                                   */}
         {/* ================================================================ */}
-        <div className="bg-card rounded-xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Schlafphasen · Letzte 14 Nächte"
             info="Gestapeltes Balkendiagramm der nächtlichen Schlafphasen aus Garmins Firstbeat-Schlafanalyse. Tiefschlaf (N3): körperliche Erholung + Wachstumshormon — Ziel 1-2h. REM-Schlaf: Gedächtnis + emotionale Regulation — Ziel 1,5-2h. Leichtschlaf ist der Übergang zwischen den Phasen. Methode: sleepDeepMinutes, sleepRemMinutes, sleepLightMinutes aus den Tagesmetriken."
@@ -617,7 +614,7 @@ export default function SleepDashboard() {
         {/* ================================================================ */}
         {/* Sleep Score Trend (LineChart)                                    */}
         {/* ================================================================ */}
-        <div className="bg-card rounded-xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Sleep Score · Letzte 28 Tage"
             info="Garmins zusammengesetzter Sleep Score (0-100) basiert auf Dauer, Tiefe, Kontinuität und dem Anteil an REM-/Tiefschlaf. Werte >75 = gute Erholung. Konstante Werte >70 korrelieren mit besserer Trainingsadaption. Ein Abfall <60 kann auf Stress oder Übertraining hindeuten. Methode: Feld sleepScore aus der Tabelle dailyMetrics. Quelle: Garmin Firstbeat Analytics."
@@ -681,7 +678,7 @@ export default function SleepDashboard() {
         {/* Actual vs Need  +  Sleep Debt Tracker                            */}
         {/* ================================================================ */}
         <div className="grid-panels">
-          <div className="bg-card rounded-xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Ist vs. Bedarf"
               info="Vergleicht die tatsächliche Schlafdauer mit dem geschätzten Bedarf (typischerweise 7-9h bei Erwachsenen). Schon ein chronisches Defizit von 30-60 Min/Nacht beeinträchtigt Reaktionszeit, Immunsystem und Trainingsadaption. Methode: sleepDurationMinutes vs. sleepNeedMinutes aus den Tagesmetriken. Quelle: Hirshkowitz M et al. (2015) Sleep Recommendations."
@@ -753,7 +750,7 @@ export default function SleepDashboard() {
             )}
           </div>
 
-          <div className="bg-card rounded-xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Schlafdefizit · Letzte 7 Tage"
               info="Laufende Summe des angesammelten Schlafdefizits über 7 Tage. Formel: Tägliches Defizit = sleepNeedMinutes - sleepDurationMinutes (falls positiv). Ein Wochendefizit >5 Stunden beeinträchtigt die sportliche Leistung deutlich und erhöht das Verletzungsrisiko um das 1,7-fache. Methode: kumulierte Summe der nächtlichen Defizite. Quelle: Milewski et al. (2014) Sleep & Injury."
@@ -851,7 +848,7 @@ export default function SleepDashboard() {
         {/* ================================================================ */}
         {/* Sleep Timing / Nightly History                                   */}
         {/* ================================================================ */}
-        <div className="bg-card rounded-xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Schlafenszeiten-Konsistenz"
             info="Verfolgt Zubettgeh- und Aufstehzeiten über die Zeit. Konsistente Zeiten (±30 Min) stärken den zirkadianen Rhythmus. Unregelmäßige Zeiten (>1h Abweichung) hängen mit schlechterer Stoffwechselgesundheit und geringerer Schlafqualität zusammen. Methode: sleepStartTime und sleepEndTime aus den Tagesmetriken. Quelle: Phillips AJK et al. (2017) Irregular Sleep & Health."
@@ -978,7 +975,7 @@ function StatCard({
   valueClassName?: string;
 }) {
   return (
-    <div className="bg-card rounded-xl border p-4 text-center">
+    <div className="panel p-4 text-center">
       <Glyph emoji={icon} className="text-muted-foreground mx-auto size-5" />
       <p className={cn("mt-1 text-2xl font-bold", valueClassName)}>{value}</p>
       <p className="text-muted-foreground text-xs">{label}</p>

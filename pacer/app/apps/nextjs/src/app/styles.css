@@ -12,16 +12,49 @@
 @utility page-title {
   font-size: var(--text-2xl);
   line-height: var(--text-2xl--line-height);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
-/* The standard surface: every card, panel and chart frame. */
+/* The standard surface: every sheet, panel and chart frame. */
 @utility panel {
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
+}
+
+/* The navigation rail: deep petrol in both themes. It re-declares the tokens
+   used inside it, so the controls it holds (sync status, theme switch) read
+   correctly on the dark surface without knowing where they sit.
+   A scoped `color-scheme: dark` would be shorter, but light-dark() is compiled
+   to custom properties that resolve on :root, so a scope cannot flip them. */
+@utility rail {
+  --foreground: oklch(0.965 0.006 222);
+  --muted-foreground: oklch(0.78 0.022 216);
+  --primary: oklch(0.82 0.09 200);
+  --ring: var(--primary);
+  --background: oklch(0.335 0.04 222);
+  --muted: oklch(0.285 0.036 222);
+  --accent: oklch(0.31 0.038 222);
+  --border: var(--sidebar-border);
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+  border-color: var(--sidebar-border);
+}
+
+/* A measured value: tabular figures, tight tracking, the report's own weight. */
+@utility value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Column headings of a findings table and the small print under a value. */
+@utility caption {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
 }
 
 @utility container {
@@ -63,6 +96,25 @@
   }
   body {
     letter-spacing: var(--tracking-normal);
+    accent-color: var(--primary);
+    caret-color: var(--primary);
+  }
+  /* The parts of the page the browser draws, themed like the rest. */
+  ::selection {
+    background-color: color-mix(in oklch, var(--primary) 28%, transparent);
+  }
+  * {
+    scrollbar-color: var(--input) transparent;
+    scrollbar-width: thin;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  /* Bare form controls on the pages that predate the shared inputs. */
+  input,
+  select,
+  textarea {
+    border-radius: var(--radius-md);
   }
   h2,
   h3 {

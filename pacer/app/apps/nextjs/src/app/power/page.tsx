@@ -158,7 +158,7 @@ export default function PowerPage() {
 
         {/* ── No power-meter hero (single explainer, replaces empty sections) ── */}
         {showNoPowerMeterHero ? (
-          <div className="bg-card rounded-2xl border p-6 text-center">
+          <div className="panel p-6 text-center">
             <Zap
               className="text-muted-foreground mx-auto mb-3 size-9"
               aria-hidden
@@ -182,7 +182,7 @@ export default function PowerPage() {
         ) : (
           <>
             {/* ── CP Summary ── */}
-            <div className="bg-card rounded-2xl border p-4">
+            <div className="panel p-4">
               <SectionHeader
                 title="Critical-Power-Zusammenfassung"
                 info="Critical Power (CP) ist die höchste dauerhaft haltbare Leistung. W' (W-prime) ist die anaerobe Arbeitskapazität oberhalb von CP in kJ. mFTP ≈ 95 % CP. Methode: 3-Parameter-CP-Modell aus Bestleistungen unterschiedlicher Dauer."
@@ -233,7 +233,7 @@ export default function PowerPage() {
             </div>
 
             {/* ── Power-Duration Curve ── */}
-            <div className="bg-card rounded-2xl border p-4">
+            <div className="panel p-4">
               <SectionHeader
                 title="Power-Duration-Kurve"
                 info="Beste Leistung je Dauer aus den letzten 90 Tagen. Nutzt Normalized Power, sofern verfügbar. Jeder Punkt ist die höchste Leistung aus Aktivitäten mit passender Dauer ±20 %."
@@ -302,7 +302,7 @@ export default function PowerPage() {
 
             {/* ── W' Depletion Chart ── */}
             {hasCpData && wPrimeData.length > 0 && (
-              <div className="bg-card rounded-2xl border p-4">
+              <div className="panel p-4">
                 <SectionHeader
                   title="W′-Depletion-Modell"
                   info="Wie schnell W' oberhalb von CP bei verschiedenen Intensitäten aufgebraucht wird. Formel: t_lim = W' / (Leistung − CP). Bei 150 % CP ist W' innerhalb von Sekunden aufgebraucht. Nützlich zum Pacing von Intervallen. Quelle: Monod & Scherrer (1965), Morton (1996)."
@@ -367,7 +367,7 @@ export default function PowerPage() {
             )}
 
             {/* ── Recent Power Activities ── */}
-            <div className="bg-card rounded-2xl border p-4">
+            <div className="panel p-4">
               <SectionHeader
                 title="Letzte Aktivitäten mit Leistungsdaten"
                 info="Letzte 10 Aktivitäten mit Leistungsdaten. Intensity Factor (IF) = NP/FTP. TSS-Schätzung = Dauer × NP × IF / (FTP × 3600) × 100."

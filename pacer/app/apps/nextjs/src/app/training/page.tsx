@@ -176,7 +176,7 @@ export default function TrainingLoadPage() {
         <WhatIfCard />
 
         {/* ── PMC — Performance Management Chart ── */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <SectionHeader
               title="Performance Management Chart"
@@ -364,7 +364,7 @@ export default function TrainingLoadPage() {
 
         {/* ── ACWR Gauge + Risk Zone Legend ── */}
         <div className="grid-panels">
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <div className="mb-3 flex items-baseline justify-between">
               <SectionHeader
                 title="ACWR"
@@ -383,7 +383,7 @@ export default function TrainingLoadPage() {
             )}
           </div>
 
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <h3 className="mb-3 text-sm font-semibold">ACWR-Bereiche</h3>
             <div className="flex flex-wrap gap-3 text-xs">
               <span className="flex items-center gap-1.5">
@@ -406,7 +406,7 @@ export default function TrainingLoadPage() {
 
         {/* ── Strain Trend + Body Stress (42 day) ── */}
         <div className="grid-panels">
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Training Strain — 42-Tage-Trend"
               info="Aktivitätsbasierter Trainings-Strain (Skala 0–21), berechnet aus TRIMP (Training Impulse). Misst die kardiovaskuläre Belastung pro Workout anhand der HF-Zonen. Höher = härtere Einheit. Basiert auf dem exponentiellen HF-Modell von Banister (1991). Unterscheidet sich von Garmin Stress — hier wird die Workout-Intensität erfasst, nicht der Körperstress."
@@ -470,7 +470,7 @@ export default function TrainingLoadPage() {
             )}
           </div>
 
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Body Stress — 42-Tage-Trend"
               info="Garmins täglicher Stress-Score (0–100), abgeleitet aus der Herzfrequenzvariabilität (HRV). Niedriger = ruhiger, höher = gestresster. Zeigt über 6 Wochen, wie dein Körper mit Training und Alltagsstress umgeht. Nützlich, um angesammelte Ermüdung zu erkennen, bevor daraus Übertraining wird."
@@ -536,10 +536,7 @@ export default function TrainingLoadPage() {
         {loads.isLoading && pmcData.isLoading ? (
           <div className="grid-metrics">
             {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="bg-card animate-pulse rounded-xl border p-4"
-              >
+              <div key={i} className="panel animate-pulse p-4">
                 <div className="bg-muted mx-auto h-8 w-14 rounded" />
                 <div className="bg-muted mx-auto mt-2 h-3 w-20 rounded" />
               </div>
@@ -548,7 +545,7 @@ export default function TrainingLoadPage() {
         ) : tiles ? (
           <div className="grid-metrics">
             {/* CTL */}
-            <div className="bg-card rounded-xl border p-4 text-center">
+            <div className="panel p-4 text-center">
               <p className="text-info text-2xl font-bold">
                 {fmtNum(tiles.ctl, 1)}
               </p>
@@ -561,7 +558,7 @@ export default function TrainingLoadPage() {
             </div>
 
             {/* ATL */}
-            <div className="bg-card rounded-xl border p-4 text-center">
+            <div className="panel p-4 text-center">
               <p className="text-concern text-2xl font-bold">
                 {fmtNum(tiles.atl, 1)}
               </p>
@@ -574,7 +571,7 @@ export default function TrainingLoadPage() {
             </div>
 
             {/* TSB */}
-            <div className="bg-card rounded-xl border p-4 text-center">
+            <div className="panel p-4 text-center">
               <p
                 className={cn(
                   "text-2xl font-bold",
@@ -590,7 +587,7 @@ export default function TrainingLoadPage() {
             </div>
 
             {/* Ramp Rate */}
-            <div className="bg-card rounded-xl border p-4 text-center">
+            <div className="panel p-4 text-center">
               <p
                 className={cn(
                   "text-2xl font-bold",
@@ -609,7 +606,7 @@ export default function TrainingLoadPage() {
 
         {/* ── Load Focus + Recovery Time ── */}
         <div className="grid-panels">
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Load Focus"
               info="Balance zwischen den Trainingsintensitäten, abgeleitet aus der Zonenverteilung der letzten Aktivitäten. Zeigt die prozentuale Aufteilung zwischen aerob (Z1–2), Threshold (Z3) und hochintensiv (Z4–5). Ausdauersportler sollten >70 % aerob liegen. Methode: Aggregation der Zonenminuten über den gewählten Zeitraum."
@@ -628,7 +625,7 @@ export default function TrainingLoadPage() {
             )}
           </div>
 
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Erholungsschätzung"
               info="Geschätzte Stunden bis zur vollständigen Erholung, basierend auf aktuellem Strain, Schlafqualität, HRV-Trend und Ruhepuls. Höherer Strain + schlechter Schlaf = längere Erholung. Leichte Zone-1-Aktivität während der Erholung fördert die Durchblutung und beschleunigt die Anpassung. Methode: Kombination aus TRIMP-Abklingrate und Erholungsmarkern."
@@ -670,7 +667,7 @@ export default function TrainingLoadPage() {
 
         {/* ── Recent Strain + Recent Body Stress (14 day bar charts) ── */}
         <div className="grid-panels">
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Täglicher Strain — Letzte 14 Tage"
               info="Trainings-Strain (0–21) pro Tag über die letzten 2 Wochen. Berechnet aus TRIMP (HF-Zonen-Intensität × Dauer). Zeigt den maximalen Strain pro Tag. Tage ohne Workouts erscheinen nicht. Vergleiche mit Body Stress unten, um zu sehen, wie sich die Trainingsbelastung auf die Erholung auswirkt."
@@ -717,7 +714,7 @@ export default function TrainingLoadPage() {
             )}
           </div>
 
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Täglicher Stress — Letzte 14 Tage"
               info="Garmins täglicher Stress-Score (0–100) über die letzten 2 Wochen. Abgeleitet aus der HRV-Analyse. Hohe Werte an Ruhetagen können auf unvollständige Erholung, Krankheit oder Alltagsstress hindeuten. Achte auf einen Abwärtstrend nach Deload-Wochen."
@@ -763,7 +760,7 @@ export default function TrainingLoadPage() {
 
         {/* ── Recommendation ── */}
         {status.data?.recommendation && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Empfehlung"
               info="KI-generierte Trainingsempfehlung, kombiniert aus: ACWR (Lastverhältnis), TSB (Frische = CTL - ATL), Schlafqualitäts-Score und aktuellem Strain-Muster. Schlägt intensivieren/halten/ruhen vor, basierend auf der zusammengesetzten Readiness. Methode: Regelbasierte Engine mit sportwissenschaftlichen Schwellenwerten."

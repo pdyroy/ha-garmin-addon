@@ -439,7 +439,7 @@ export default function JournalPage() {
         </div>
 
         {/* ---- Body Feel Section ---- */}
-        <div className="bg-card space-y-5 rounded-2xl border p-4">
+        <div className="panel space-y-5 p-4">
           <h2 className="text-sm font-medium">Körpergefühl</h2>
 
           {/* Soreness Score */}
@@ -501,7 +501,7 @@ export default function JournalPage() {
         </div>
 
         {/* ---- Inputs Section ---- */}
-        <div className="bg-card space-y-5 rounded-2xl border p-4">
+        <div className="panel space-y-5 p-4">
           <h2 className="text-sm font-medium">Eingaben</h2>
 
           {/* Caffeine */}
@@ -596,7 +596,7 @@ export default function JournalPage() {
         </div>
 
         {/* ---- Lifestyle Tags Section ---- */}
-        <div className="bg-card space-y-4 rounded-2xl border p-4">
+        <div className="panel space-y-4 p-4">
           <h2 className="text-sm font-medium">Lebensstil</h2>
 
           <div className="grid-metrics">
@@ -648,7 +648,7 @@ export default function JournalPage() {
 
         {/* ---- Cycle Section (hidden for male profiles) ---- */}
         {showCycleTracking && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <button
               onClick={() => setShowCycle((v) => !v)}
               className="flex w-full items-center justify-between text-sm font-medium"
@@ -706,14 +706,11 @@ export default function JournalPage() {
           {historyQuery.isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="bg-card h-16 animate-pulse rounded-xl border"
-                />
+                <div key={i} className="panel h-16 animate-pulse" />
               ))}
             </div>
           ) : !historyQuery.data?.length ? (
-            <div className="bg-card rounded-xl border p-4">
+            <div className="panel p-4">
               <p className="text-muted-foreground text-sm">
                 Noch keine Einträge. Starte oben mit deinem Journal!
               </p>
@@ -732,7 +729,7 @@ export default function JournalPage() {
                   <div
                     key={entry.date}
                     className={cn(
-                      "bg-card w-full rounded-xl border p-3 transition-all",
+                      "panel w-full p-3 transition-all",
                       isActive && "ring-primary/50 ring-2",
                     )}
                   >
@@ -851,14 +848,11 @@ export default function JournalPage() {
           {correlationsQuery.isLoading ? (
             <div className="space-y-2">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="bg-card h-14 animate-pulse rounded-xl border"
-                />
+                <div key={i} className="panel h-14 animate-pulse" />
               ))}
             </div>
           ) : topCorrelations.length === 0 ? (
-            <div className="bg-card rounded-xl border p-4">
+            <div className="panel p-4">
               <p className="text-muted-foreground text-sm">
                 Noch nicht genug Daten für eine Korrelationsanalyse.
               </p>
@@ -869,9 +863,7 @@ export default function JournalPage() {
                 <Link
                   key={i}
                   href="/correlations"
-                  className={cn(
-                    "bg-card flex items-center justify-between rounded-xl border p-3",
-                  )}
+                  className={cn("panel flex items-center justify-between p-3")}
                 >
                   <div>
                     <p className="text-sm font-medium">

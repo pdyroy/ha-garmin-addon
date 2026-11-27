@@ -246,7 +246,7 @@ export default function ValidationPage() {
       <div className="space-y-4">
         {/* Engine vs Garmin — raw vs computed transparency */}
         {rawVsComputed && rawVsComputed.summary.comparedPairs > 0 && (
-          <div className="bg-card rounded-xl border p-4 shadow-sm">
+          <div className="panel p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-foreground font-semibold">
                 Engine vs. Garmin
@@ -282,7 +282,7 @@ export default function ValidationPage() {
         )}
 
         {/* Add Reference Measurement */}
-        <div className="bg-card rounded-xl border p-4 shadow-sm">
+        <div className="panel p-4 shadow-sm">
           <h2 className="text-foreground mb-3 font-semibold">
             Referenzmessung hinzufügen
           </h2>
@@ -398,7 +398,7 @@ export default function ValidationPage() {
 
         {/* Match Quality Summary */}
         {Object.keys(matchQuality).length > 0 && (
-          <div className="bg-card rounded-xl border p-4 shadow-sm">
+          <div className="panel p-4 shadow-sm">
             <h2 className="text-foreground mb-3 font-semibold">
               Übereinstimmungsqualität
             </h2>
@@ -427,7 +427,7 @@ export default function ValidationPage() {
         )}
 
         {/* History */}
-        <div className="bg-card rounded-xl border p-4 shadow-sm">
+        <div className="panel p-4 shadow-sm">
           <h2 className="text-foreground mb-3 font-semibold">
             Referenzmessungen
           </h2>

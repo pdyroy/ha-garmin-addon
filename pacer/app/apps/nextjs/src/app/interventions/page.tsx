@@ -155,7 +155,7 @@ export default function InterventionsPage() {
 
       <div className="space-y-6">
         {/* ---- Log Form ---- */}
-        <div className="bg-card space-y-4 rounded-2xl border p-4">
+        <div className="panel space-y-4 p-4">
           <h2 className="text-sm font-medium">Maßnahme protokollieren</h2>
 
           {/* Date */}
@@ -230,14 +230,11 @@ export default function InterventionsPage() {
           {listQuery.isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="bg-card h-20 animate-pulse rounded-xl border"
-                />
+                <div key={i} className="panel h-20 animate-pulse" />
               ))}
             </div>
           ) : !listQuery.data?.length ? (
-            <div className="bg-card rounded-xl border p-4">
+            <div className="panel p-4">
               <p className="text-muted-foreground text-sm">
                 Noch keine Maßnahmen protokolliert.
               </p>
@@ -249,10 +246,7 @@ export default function InterventionsPage() {
                 const isEditingThis = editingOutcome === item.id;
 
                 return (
-                  <div
-                    key={item.id}
-                    className="bg-card space-y-3 rounded-2xl border p-4"
-                  >
+                  <div key={item.id} className="panel space-y-3 p-4">
                     {/* Header row */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">

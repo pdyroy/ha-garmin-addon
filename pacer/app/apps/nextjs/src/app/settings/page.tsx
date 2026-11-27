@@ -158,7 +158,7 @@ function ProfileEditor() {
 
   if (isLoading) {
     return (
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+      <div className="panel space-y-3 p-4">
         <h2 className="text-sm font-medium">Athleten-Profil</h2>
         <p className="text-muted-foreground text-sm">Profil wird geladen…</p>
       </div>
@@ -167,7 +167,7 @@ function ProfileEditor() {
 
   if (!editing) {
     return (
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+      <div className="panel space-y-3 p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium">Athleten-Profil</h2>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
@@ -201,7 +201,7 @@ function ProfileEditor() {
   }
 
   return (
-    <div className="bg-card space-y-3 rounded-2xl border p-4">
+    <div className="panel space-y-3 p-4">
       <h2 className="text-sm font-medium">Athleten-Profil</h2>
       <div className="grid-metrics">
         <div>
@@ -329,7 +329,7 @@ function HealthProfile() {
 
   if (!editing) {
     return (
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+      <div className="panel space-y-3 p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium">Gesundheit & Sicherheit</h2>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
@@ -385,7 +385,7 @@ function HealthProfile() {
   }
 
   return (
-    <div className="bg-card space-y-4 rounded-2xl border p-4">
+    <div className="panel space-y-4 p-4">
       <h2 className="text-sm font-medium">Gesundheit & Sicherheit</h2>
 
       {/* Conditions */}
@@ -596,7 +596,7 @@ function AudienceSettings() {
   );
 
   return (
-    <div className="bg-card space-y-3 rounded-2xl border p-4">
+    <div className="panel space-y-3 p-4">
       <h2 className="text-sm font-medium">Umfang der Oberfläche</h2>
       <div className="space-y-2">
         {AUDIENCE_OPTIONS.map((option) => {
@@ -658,7 +658,7 @@ function TimezoneSettings() {
   );
 
   return (
-    <div className="bg-card space-y-3 rounded-2xl border p-4">
+    <div className="panel space-y-3 p-4">
       <h2 className="text-sm font-medium">Zeitzone</h2>
       <p className="text-sm">
         <span className="text-muted-foreground">Aktuell:</span>{" "}
@@ -997,7 +997,7 @@ function GarminConnection() {
 
   if (loading) {
     return (
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+      <div className="panel space-y-3 p-4">
         <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
         <p className="text-muted-foreground text-sm">
           Verbindung wird geprüft… {debugUrl && `(${debugUrl})`}
@@ -1009,7 +1009,7 @@ function GarminConnection() {
   // Connected state
   if (status?.connected) {
     return (
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+      <div className="panel space-y-3 p-4">
         <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
         <div className="flex items-center gap-3">
           <div className="bg-good/10 flex h-10 w-10 items-center justify-center rounded-full">
@@ -1104,7 +1104,7 @@ function GarminConnection() {
   // MFA step
   if (showMfa) {
     return (
-      <div className="bg-card space-y-3 rounded-2xl border p-4">
+      <div className="panel space-y-3 p-4">
         <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
         <p className="text-sm">
           Ein Bestätigungscode wurde an dein Gerät gesendet. Gib ihn unten ein.
@@ -1145,7 +1145,7 @@ function GarminConnection() {
 
   // Disconnected — login form
   return (
-    <div className="bg-card space-y-3 rounded-2xl border p-4">
+    <div className="panel space-y-3 p-4">
       <h2 className="text-sm font-medium">Garmin-Verbindung</h2>
       <div className="flex items-center gap-3">
         <div className="bg-concern/10 flex h-10 w-10 items-center justify-center rounded-full">
@@ -1209,7 +1209,7 @@ export default function SettingsPage() {
         <GarminConnection />
 
         {/* Data & Privacy */}
-        <div className="bg-card space-y-3 rounded-2xl border p-4">
+        <div className="panel space-y-3 p-4">
           <h2 className="text-sm font-medium">Daten & Datenschutz</h2>
           <p className="text-muted-foreground text-xs">
             Deine Garmin-Daten werden sicher gespeichert und ausschließlich zur

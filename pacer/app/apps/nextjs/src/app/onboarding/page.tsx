@@ -238,7 +238,7 @@ export default function OnboardingPage() {
         </div>
         <div>
           <Label>Geschlecht</Label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(["male", "female", "other"] as const).map((s) => (
               <button
                 key={s}

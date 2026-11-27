@@ -54,7 +54,7 @@ export function GarminTrainingSummary() {
   const latest = summary.data?.latest;
   if (!latest) {
     return (
-      <div className="bg-card text-muted-foreground rounded-2xl border p-4 text-sm">
+      <div className="panel text-muted-foreground p-4 text-sm">
         Noch keine Garmin-Trainingszusammenfassung — synchronisiere dein Gerät,
         um Readiness, Erholung und HRV zu befüllen.
       </div>
@@ -104,7 +104,7 @@ export function GarminTrainingSummary() {
   );
 
   return (
-    <div className="bg-card space-y-3 rounded-2xl border p-4">
+    <div className="panel space-y-3 p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-medium">Garmin Native (Firstbeat)</h2>
         <DataFreshness computedAt={summary.data?.computedAt} />

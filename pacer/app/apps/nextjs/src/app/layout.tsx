@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {
+  Atkinson_Hyperlegible_Mono,
+  Atkinson_Hyperlegible_Next,
+} from "next/font/google";
 
 import { cn } from "@acme/ui";
 import { ThemeProvider } from "@acme/ui/theme";
@@ -31,18 +34,20 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f9f7f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#131012" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f6f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f1318" },
   ],
 };
 
-const geistSans = Geist({
+// Atkinson Hyperlegible: drawn so that similar glyphs cannot be confused —
+// the right property for numbers read half awake, in a dim room.
+const sans = Atkinson_Hyperlegible_Next({
   subsets: ["latin"],
-  variable: "--font-geist-sans",
+  variable: "--font-atkinson",
 });
-const geistMono = Geist_Mono({
+const mono = Atkinson_Hyperlegible_Mono({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  variable: "--font-atkinson-mono",
 });
 
 export default function RootLayout(props: { children: React.ReactNode }) {
@@ -51,8 +56,8 @@ export default function RootLayout(props: { children: React.ReactNode }) {
       <body
         className={cn(
           "bg-background text-foreground min-h-screen font-sans antialiased",
-          geistSans.variable,
-          geistMono.variable,
+          sans.variable,
+          mono.variable,
         )}
       >
         <ThemeProvider>

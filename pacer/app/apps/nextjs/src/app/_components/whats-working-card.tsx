@@ -67,7 +67,7 @@ export function WhatsWorkingCard() {
   const top = rules.slice(0, 5);
 
   return (
-    <section className="bg-card rounded-2xl border p-5 shadow-sm">
+    <section className="panel p-5 shadow-sm">
       <div>
         <p className="text-muted-foreground text-sm font-medium">
           Aus deinen Ergebnissen gelernt

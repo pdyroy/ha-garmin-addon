@@ -44,7 +44,7 @@ export function BottomNav() {
       />
       <nav
         aria-label="Hauptnavigation"
-        className="bg-sidebar/95 border-sidebar-border fixed inset-x-0 bottom-0 z-(--z-nav) border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+        className="rail fixed inset-x-0 bottom-0 z-(--z-nav) border-t pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         <div className="mx-auto flex max-w-md items-stretch justify-around px-1 py-1">
           {primarySections.map((section) => {
@@ -57,9 +57,7 @@ export function BottomNav() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   ITEM,
-                  active
-                    ? "text-primary font-medium"
-                    : "text-muted-foreground hover:text-foreground",
+                  active ? "text-primary font-medium" : "hover:text-foreground",
                 )}
               >
                 <Icon className="size-5" aria-hidden />
@@ -74,9 +72,7 @@ export function BottomNav() {
             aria-expanded={moreOpen}
             className={cn(
               ITEM,
-              moreActive
-                ? "text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground",
+              moreActive ? "text-primary font-medium" : "hover:text-foreground",
             )}
           >
             <Ellipsis className="size-5" aria-hidden />

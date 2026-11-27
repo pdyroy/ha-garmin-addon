@@ -215,7 +215,7 @@ function ChartSkeleton({ h = 300 }: { h?: number }) {
 
 function CardSkeleton() {
   return (
-    <div className="bg-card animate-pulse space-y-2 rounded-xl border p-4">
+    <div className="panel animate-pulse space-y-2 p-4">
       <div className="bg-muted mx-auto h-5 w-24 rounded" />
       <div className="bg-muted mx-auto h-3 w-40 rounded" />
     </div>
@@ -577,7 +577,7 @@ export default function ZoneAnalysisPage() {
 
         {/* ── Global no-data ── */}
         {allEmpty && !allLoading && (
-          <div className="bg-card rounded-2xl border p-8 text-center">
+          <div className="panel p-8 text-center">
             <p className="text-foreground text-lg font-medium">
               Keine Zonendaten verfügbar
             </p>
@@ -590,7 +590,7 @@ export default function ZoneAnalysisPage() {
         )}
 
         {/* ═══════════ Section 1: Weekly Zone Distribution ═══════════ */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Wöchentliche Zeit in den Zonen"
             info="Zeigt die Minuten pro Woche in jeder Herzfrequenzzone. Die Zonen stammen aus Garmins Firstbeat-HF-Zonenklassifikation. Zone 1 (Erholung) und Zone 2 (Aerob) bauen deine Basis auf — hier sind 80 % das Ziel. Zone 3 (Tempo) verbessert die Laktatschwelle. Zone 4–5 steigern den VO2max. Methode: Summe des hrZoneMinutes-JSON-Felds pro Aktivität, gruppiert nach ISO-Woche."
@@ -661,7 +661,7 @@ export default function ZoneAnalysisPage() {
         </div>
 
         {/* ═══════════ Section 2: Polarization Index ═══════════ */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Trainingspolarisation (Seiler 80/20-Modell)"
             info="Misst, wie gut dein Training der 80/20-Regel folgt. Formel: PI = ln(1/Σpi²), wobei pi = Zeitanteil in jedem Zonenbereich (leicht/moderat/hart). PI > 2,0 = gut polarisiert, 1,5–2,0 = pyramidal, < 1,5 = threshold-lastig (höheres Verletzungsrisiko). Quelle: Seiler S, Polarized Training Distribution."
@@ -821,7 +821,7 @@ export default function ZoneAnalysisPage() {
         </div>
 
         {/* ═══════════ Section 3: Monthly Zone Trend ═══════════ */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Monatliche Verschiebung der Zonenverteilung"
             info="Verfolgt die monatliche Entwicklung der Zonenverteilung als gestapeltes Flächendiagramm mit dem prozentualen Zeitanteil je Zone. Eine gesunde Entwicklung zeigt einen steigenden Zone-2-Anteil über die Zeit, ergänzt durch periodische hochintensive Blöcke. Methode: Monatliche Aggregation der Zonenminuten, umgerechnet in Prozent. Quelle: Analyse der langfristigen Trainingsstruktur."
@@ -912,7 +912,7 @@ export default function ZoneAnalysisPage() {
         </div>
 
         {/* ═══════════ Section 4: Efficiency Trend ═══════════ */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Pace/HF-Effizienz (höher = fitter)"
             info="Der kardiale Effizienzindex misst die Verbesserung der aeroben Fitness über die Zeit. Formel: Effizienz = (Geschwindigkeit in m/s ÷ ØHF) × 1000. Höhere Werte = mehr zurückgelegte Strecke pro Herzschlag. Die Trendlinie nutzt lineare Regression (y = mx + b), um die prozentuale Verbesserung darzustellen. Quelle: Laufökonomie als Geschwindigkeit pro HF-Einheit."
@@ -1024,7 +1024,7 @@ export default function ZoneAnalysisPage() {
         </div>
 
         {/* ═══════════ Section 5: Activity Calendar ═══════════ */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Trainingskonsistenz"
             info="GitHub-artige Heatmap der täglichen Trainingsaktivität. Farbintensität = gesamte Trainingsminuten an diesem Tag. Konsistenz ist der wichtigste Prädiktor für Fitnessfortschritte. Pausen von mehr als 7 Tagen führen zu messbarem Trainingsrückgang. Methode: Tägliche Aggregation der Aktivitätsdauer mit Sportart-Klassifikation. Daten: activityCalendar-Abfrage, gruppiert nach Datum."
@@ -1042,7 +1042,7 @@ export default function ZoneAnalysisPage() {
         </div>
 
         {/* ═══════════ Section 6: Weekly Volume by Sport ═══════════ */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Wöchentliches Trainingsvolumen nach Sportart"
             info="Gestapeltes Balkendiagramm der gesamten Trainingsminuten pro Woche, aufgeschlüsselt nach Sportart (Laufen, Gehen, Kraft, Yoga, Tennis, Sonstiges). Methode: Summe der Dauer in Minuten pro Aktivität, gruppiert nach ISO-Woche und Sportart. Ein schrittweiser wöchentlicher Anstieg von 5–10 % wird empfohlen, um Überlastungsschäden zu vermeiden. Quelle: Prinzip der progressiven Belastungssteigerung."

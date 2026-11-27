@@ -114,11 +114,11 @@ export default function ActivitiesPage() {
         {isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="bg-card h-20 animate-pulse rounded-xl" />
+              <div key={i} className="panel h-20 animate-pulse" />
             ))}
           </div>
         ) : !activities?.length ? (
-          <div className="bg-card rounded-xl p-8 text-center">
+          <div className="panel p-8 text-center">
             <p className="text-muted-foreground text-lg">
               Keine Aktivitäten gefunden
             </p>
@@ -134,7 +134,7 @@ export default function ActivitiesPage() {
                 <Link
                   key={a.id}
                   href={`/activities/${a.id}`}
-                  className="bg-card hover:bg-accent flex items-center gap-3 rounded-xl p-3 transition-colors"
+                  className="panel hover:bg-accent flex items-center gap-3 p-3 transition-colors"
                 >
                   {/* Sport Icon */}
                   <div className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg">
@@ -187,7 +187,7 @@ export default function ActivitiesPage() {
 
             {/* Wide viewport: dense table — a list of records reads better
               as a table than a column of cards once there's room for one. */}
-            <div className="bg-card hidden overflow-x-auto rounded-xl border sm:block">
+            <div className="panel hidden overflow-x-auto sm:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-border border-b text-left text-xs">

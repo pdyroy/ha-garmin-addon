@@ -6,9 +6,6 @@ import { ChevronsDown, ChevronsUp } from "lucide-react";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -30,6 +27,7 @@ import {
 } from "~/lib/format-date";
 import { fmtNum } from "~/lib/format-number";
 import { useTRPC } from "~/trpc/react";
+import { RunAnalysis } from "./run-analysis";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -177,30 +175,6 @@ function ratingLabel(rating: string): string {
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
-
-function MetricCard({
-  label,
-  value,
-  unit,
-}: {
-  label: string;
-  value: string | number | null;
-  unit?: string;
-}) {
-  return (
-    <div className="bg-card rounded-xl p-3 text-center">
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-1 text-lg font-bold">
-        {value ?? "—"}
-        {unit && value != null && (
-          <span className="text-muted-foreground ml-0.5 text-xs font-normal">
-            {unit}
-          </span>
-        )}
-      </p>
-    </div>
-  );
-}
 
 function TrainingEffectBar({
   label,
@@ -600,10 +574,10 @@ export default function ActivityDetailPage({
       <PageShell density="data">
         <div className="space-y-4">
           <div className="bg-muted h-6 w-32 animate-pulse rounded" />
-          <div className="bg-card h-32 animate-pulse rounded-xl" />
+          <div className="panel h-32 animate-pulse" />
           <div className="grid-metrics">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="bg-card h-20 animate-pulse rounded-xl" />
+              <div key={i} className="panel h-20 animate-pulse" />
             ))}
           </div>
         </div>
@@ -621,7 +595,7 @@ export default function ActivityDetailPage({
           >
             Zurück zu Aktivitäten
           </Link>
-          <div className="bg-card rounded-xl p-8 text-center">
+          <div className="panel p-8 text-center">
             <p className="text-lg font-medium">Aktivität nicht gefunden</p>
             <p className="text-muted-foreground mt-1 text-sm">
               Diese Aktivität wurde möglicherweise gelöscht oder existiert
@@ -634,8 +608,6 @@ export default function ActivityDetailPage({
   }
 
   const isRunning = activity.sportType?.toLowerCase().includes("run");
-  const hasPower =
-    activity.avgPower != null || activity.normalizedPower != null;
 
   // Prefer the pre-parsed laps column; fall back to rawGarminData.laps
   const laps: {
@@ -678,6 +650,9 @@ export default function ActivityDetailPage({
     }));
   })();
   const hasLaps = laps.length > 0;
+  const lapsRepeatSplits =
+    (activity.analysis?.splits.length ?? 0) > 0 &&
+    laps.every((lap) => Math.abs(lap.distanceMeters - 1000) < 60);
 
   return (
     <PageShell density="data">
@@ -691,7 +666,7 @@ export default function ActivityDetailPage({
         </Link>
 
         {/* Header */}
-        <div className="bg-card rounded-xl p-4">
+        <div className="panel p-4">
           <div className="flex items-center gap-3">
             <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-xl">
               <SportIcon type={activity.sportType} />
@@ -709,53 +684,78 @@ export default function ActivityDetailPage({
               </p>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <span>
-              <span className="text-muted-foreground">Dauer:</span>{" "}
-              <span className="font-semibold">
-                {formatDuration(activity.durationMinutes)}
-              </span>
-            </span>
-            {activity.distanceMeters != null && activity.distanceMeters > 0 && (
-              <span>
-                <span className="text-muted-foreground">Distanz:</span>{" "}
-                <span className="font-semibold">
-                  {formatDistance(activity.distanceMeters)}
-                </span>
-              </span>
-            )}
-            {activity.avgPaceSecPerKm != null && (
-              <span>
-                <span className="text-muted-foreground">Pace:</span>{" "}
-                <span className="font-semibold">
-                  {formatPace(activity.avgPaceSecPerKm)}
-                </span>
-              </span>
-            )}
-          </div>
+          {/* Every summary figure in one line of the report head, instead of
+              a row of tiles each holding one bare number. */}
+          <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3 text-sm">
+            {(
+              [
+                ["Dauer", formatDuration(activity.durationMinutes)],
+                activity.distanceMeters != null &&
+                  activity.distanceMeters > 0 && [
+                    "Distanz",
+                    formatDistance(activity.distanceMeters),
+                  ],
+                activity.avgPaceSecPerKm != null && [
+                  "Pace",
+                  formatPace(activity.avgPaceSecPerKm),
+                ],
+                activity.avgHr != null && ["Ø Puls", `${activity.avgHr} bpm`],
+                activity.maxHr != null && [
+                  "Max. Puls",
+                  `${activity.maxHr} bpm`,
+                ],
+                activity.avgCadence != null && [
+                  "Kadenz",
+                  `${Math.round(activity.avgCadence)} spm`,
+                ],
+                activity.avgPower != null && [
+                  "Ø Power",
+                  `${Math.round(activity.avgPower)} W`,
+                ],
+                activity.normalizedPower != null && [
+                  "Norm. Power",
+                  `${Math.round(activity.normalizedPower)} W`,
+                ],
+                activity.maxPower != null && [
+                  "Max. Power",
+                  `${Math.round(activity.maxPower)} W`,
+                ],
+                activity.calories != null && [
+                  "Energie",
+                  `${activity.calories} kcal`,
+                ],
+                activity.strainScore != null && [
+                  "Strain",
+                  String(Math.round(activity.strainScore)),
+                ],
+                activity.vo2maxEstimate != null && [
+                  "VO₂max",
+                  `${fmtNum(activity.vo2maxEstimate, 1)} ml/kg/min`,
+                ],
+                activity.epocMl != null && [
+                  "EPOC",
+                  `${Math.round(activity.epocMl)} ml`,
+                ],
+              ] as (false | [string, string])[]
+            )
+              .filter((fact) => fact !== false)
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt className="caption">{label}</dt>
+                  <dd className="value">{value}</dd>
+                </div>
+              ))}
+          </dl>
         </div>
 
-        {/* Key Metrics */}
-        <div className="grid-metrics">
-          <MetricCard label="Ø Puls" value={activity.avgHr} unit="bpm" />
-          <MetricCard label="Maximalpuls" value={activity.maxHr} unit="bpm" />
-          <MetricCard label="Kalorien" value={activity.calories} unit="kcal" />
-          <MetricCard
-            label="Strain"
-            value={
-              activity.strainScore != null
-                ? Math.round(activity.strainScore)
-                : null
-            }
-          />
-        </div>
+        {isRunning && <RunAnalysis activity={activity} />}
 
         {/* Numeric detail panels — grid-panels so they don't stack in one
           narrow column on wide viewports. */}
         <div className="grid-panels">
           {/* Training Effects */}
           {(activity.aerobicTE != null || activity.anaerobicTE != null) && (
-            <section className="bg-card space-y-3 rounded-xl p-4">
+            <section className="panel space-y-3 p-4">
               <h2 className="text-sm font-medium">Trainingseffekt</h2>
               <TrainingEffectBar label="Aerob" value={activity.aerobicTE} />
               <TrainingEffectBar label="Anaerob" value={activity.anaerobicTE} />
@@ -764,7 +764,7 @@ export default function ActivityDetailPage({
 
           {/* HR Zones */}
           {activity.hrZoneMinutes != null && (
-            <section className="bg-card space-y-3 rounded-xl p-4">
+            <section className="panel space-y-3 p-4">
               <h2 className="text-sm font-medium">HF-Zonen</h2>
               <HrZoneChart
                 zones={
@@ -782,7 +782,7 @@ export default function ActivityDetailPage({
 
           {/* Running Form */}
           {isRunning && activity.runningFormScore != null && (
-            <section className="bg-card space-y-2 rounded-xl p-4">
+            <section className="panel space-y-2 p-4">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-sm font-medium">Laufdynamik</h2>
                 <div className="flex items-baseline gap-1">
@@ -847,7 +847,7 @@ export default function ActivityDetailPage({
           {/* Elevation */}
           {(activity.elevationGain != null ||
             activity.elevationLoss != null) && (
-            <section className="bg-card space-y-3 rounded-xl p-4">
+            <section className="panel space-y-3 p-4">
               <h2 className="text-sm font-medium">Höhenmeter</h2>
               <div className="flex gap-6 text-sm">
                 {activity.elevationGain != null && (
@@ -875,64 +875,11 @@ export default function ActivityDetailPage({
               </div>
             </section>
           )}
-
-          {/* Pace / Power Stats */}
-          {(isRunning || hasPower) && (
-            <section className="bg-card space-y-3 rounded-xl p-4">
-              <h2 className="text-sm font-medium">
-                {hasPower ? "Power & Pace" : "Pace"}
-              </h2>
-              <div className="grid-metrics">
-                {activity.avgPaceSecPerKm != null && (
-                  <div>
-                    <p className="text-muted-foreground text-xs">Ø Pace</p>
-                    <p className="font-semibold">
-                      {formatPace(activity.avgPaceSecPerKm)}
-                    </p>
-                  </div>
-                )}
-                {activity.avgCadence != null && (
-                  <div>
-                    <p className="text-muted-foreground text-xs">Ø Kadenz</p>
-                    <p className="font-semibold">
-                      {Math.round(activity.avgCadence)} spm
-                    </p>
-                  </div>
-                )}
-                {activity.avgPower != null && (
-                  <div>
-                    <p className="text-muted-foreground text-xs">Ø Power</p>
-                    <p className="font-semibold">
-                      {Math.round(activity.avgPower)} W
-                    </p>
-                  </div>
-                )}
-                {activity.normalizedPower != null && (
-                  <div>
-                    <p className="text-muted-foreground text-xs">
-                      Normalisierte Power
-                    </p>
-                    <p className="font-semibold">
-                      {Math.round(activity.normalizedPower)} W
-                    </p>
-                  </div>
-                )}
-                {activity.maxPower != null && (
-                  <div>
-                    <p className="text-muted-foreground text-xs">Max. Power</p>
-                    <p className="font-semibold">
-                      {Math.round(activity.maxPower)} W
-                    </p>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
         </div>
 
         {/* Weather — from Garmin's per-activity weather endpoint */}
         {activity.weather && (
-          <section className="bg-card space-y-3 rounded-xl p-4">
+          <section className="panel space-y-3 p-4">
             <h2 className="text-sm font-medium">Wetter</h2>
             <div className="grid-metrics">
               {activity.weather.tempC != null && (
@@ -976,174 +923,44 @@ export default function ActivityDetailPage({
 
         {/* Sample stream — per-second heart rate, pace and elevation */}
         {activity.samples && activity.samples.length > 1 && (
-          <section className="bg-card space-y-3 rounded-xl p-4">
+          <section className="panel space-y-3 p-4">
             <h2 className="text-sm font-medium">Verlauf</h2>
             <SampleChart samples={activity.samples} />
           </section>
         )}
 
-        {/* Laps */}
-        {hasLaps ? (
-          <section className="bg-card space-y-3 rounded-xl p-4">
-            <h2 className="text-sm font-medium">Laps</h2>
+        {/* Laps — the watch's own rounds. With 1 km auto-laps on a run they
+            repeat the kilometre table above, so they are only shown when they
+            say something else: intervals, or an activity without a stream. */}
+        {hasLaps && !lapsRepeatSplits && (
+          <section className="panel space-y-3 p-4">
+            <h2 className="text-sm font-medium">Runden</h2>
             <LapTable laps={laps} />
           </section>
-        ) : (
-          <section className="bg-card rounded-xl p-4 text-center">
-            <p className="text-muted-foreground text-sm">
-              Keine Lap-Daten für diese Aktivität verfügbar.
-            </p>
-          </section>
-        )}
-
-        {/* VO2max / EPOC */}
-        {(activity.vo2maxEstimate != null || activity.epocMl != null) && (
-          <div className="grid-metrics">
-            {activity.vo2maxEstimate != null && (
-              <MetricCard
-                label="VO₂ Max"
-                value={fmtNum(activity.vo2maxEstimate, 1)}
-                unit="ml/kg/min"
-              />
-            )}
-            {activity.epocMl != null && (
-              <MetricCard
-                label="EPOC"
-                value={Math.round(activity.epocMl)}
-                unit="mL"
-              />
-            )}
-          </div>
         )}
 
         <div className="grid-panels">
-          {/* ── Efficiency Analysis ── */}
-          {(isRunning || hasPower) && activity.avgHr != null && (
-            <section className="bg-card space-y-3 rounded-xl p-4">
-              <h2 className="text-sm font-medium">Effizienzanalyse</h2>
-              {isRunning &&
-                activity.avgPaceSecPerKm != null &&
-                activity.avgHr != null && (
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs">
-                      Aerobe Effizienz (AeT)
-                    </p>
-                    <p className="text-lg font-bold">
-                      {fmtNum(
-                        ((100 / activity.avgPaceSecPerKm) * 100) /
-                          activity.avgHr,
-                        2,
-                      )}
-                      <span className="text-muted-foreground ml-1 text-xs font-normal">
-                        (Pace-Einheiten / Puls · höher = besser)
-                      </span>
-                    </p>
-                  </div>
-                )}
-              {hasPower &&
-                activity.avgPower != null &&
-                activity.avgHr != null && (
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs">
-                      Power:Puls-Verhältnis
-                    </p>
-                    <p className="text-lg font-bold">
-                      {fmtNum(activity.avgPower / activity.avgHr, 2)}
-                      <span className="text-muted-foreground ml-1 text-xs font-normal">
-                        W/bpm
-                      </span>
-                    </p>
-                  </div>
-                )}
-              {/* GAP — Grade Adjusted Pace */}
-              {isRunning &&
-                activity.avgPaceSecPerKm != null &&
-                activity.elevationGain != null &&
-                activity.distanceMeters != null &&
-                activity.distanceMeters > 0 && (
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs">
-                      Höhenbereinigte Pace (GAP)
-                    </p>
-                    {(() => {
-                      const gap =
-                        activity.avgPaceSecPerKm *
-                        (1 +
-                          (activity.elevationGain / activity.distanceMeters) *
-                            0.033);
-                      const m = Math.floor(gap / 60);
-                      const s = Math.round(gap % 60);
-                      return (
-                        <p className="text-lg font-bold">
-                          {m}:{s.toString().padStart(2, "0")}/km
-                          <span className="text-muted-foreground ml-1 text-xs font-normal">
-                            GAP
-                          </span>
-                        </p>
-                      );
-                    })()}
-                  </div>
-                )}
-            </section>
-          )}
-
-          {/* ── HR Zone Mini-Chart ── */}
-          {activity.hrZoneMinutes != null &&
-            (() => {
-              const z = activity.hrZoneMinutes as {
-                zone1?: number;
-                zone2?: number;
-                zone3?: number;
-                zone4?: number;
-                zone5?: number;
-              };
-              const zones = [
-                { key: "Z1", val: z.zone1 ?? 0, color: "var(--info)" },
-                { key: "Z2", val: z.zone2 ?? 0, color: "var(--good)" },
-                { key: "Z3", val: z.zone3 ?? 0, color: "var(--caution)" },
-                { key: "Z4", val: z.zone4 ?? 0, color: "var(--elevated)" },
-                { key: "Z5", val: z.zone5 ?? 0, color: "var(--concern)" },
-              ];
-              const total = zones.reduce((s, z) => s + z.val, 0);
-              if (total === 0) return null;
-              return (
-                <section className="bg-card space-y-3 rounded-xl p-4">
-                  <h2 className="text-sm font-medium">Zonenverteilung</h2>
-                  <div className="flex h-4 w-full overflow-hidden rounded-full">
-                    {zones.map((z) =>
-                      z.val > 0 ? (
-                        <div
-                          key={z.key}
-                          style={{
-                            width: `${(z.val / total) * 100}%`,
-                            backgroundColor: z.color,
-                          }}
-                          title={`${z.key}: ${z.val} min`}
-                        />
-                      ) : null,
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-3 text-xs">
-                    {zones.map((z) => (
-                      <span key={z.key} className="flex items-center gap-1">
-                        <span
-                          className="h-2 w-2 rounded-sm"
-                          style={{ backgroundColor: z.color }}
-                        />
-                        <span className="text-muted-foreground">
-                          {z.key}: {z.val}m (
-                          {total > 0 ? Math.round((z.val / total) * 100) : 0}%)
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                </section>
-              );
-            })()}
+          {/* ── Efficiency (cycling; runs get the full analysis above) ── */}
+          {!isRunning &&
+            activity.avgPower != null &&
+            activity.avgHr != null && (
+              <section className="panel space-y-1 p-4">
+                <h2 className="text-sm font-medium">Effizienz</h2>
+                <p className="text-muted-foreground text-xs">
+                  Power:Puls-Verhältnis
+                </p>
+                <p className="value text-lg">
+                  {fmtNum(activity.avgPower / activity.avgHr, 2)}
+                  <span className="text-muted-foreground ml-1 text-xs font-normal">
+                    W/bpm
+                  </span>
+                </p>
+              </section>
+            )}
         </div>
 
         {/* Post-Session Report */}
-        <section className="bg-card space-y-4 rounded-2xl border p-4">
+        <section className="panel space-y-4 p-4">
           <h2 className="text-sm font-medium">Trainings-RPE</h2>
 
           {/* RPE buttons 1-10 */}
@@ -1188,7 +1005,7 @@ export default function ActivityDetailPage({
             <div className="flex flex-wrap gap-1.5">
               {[
                 { key: "base", emoji: "🏃", label: "Grundlage" },
-                { key: "threshold", emoji: "⚡", label: "Threshold" },
+                { key: "threshold", emoji: "⚡", label: "Schwelle" },
                 { key: "interval", emoji: "🔥", label: "Intervall" },
                 { key: "recovery", emoji: "😴", label: "Erholung" },
                 { key: "race", emoji: "🏁", label: "Wettkampf" },

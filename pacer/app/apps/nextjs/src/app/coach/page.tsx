@@ -575,7 +575,7 @@ export default function CoachPage() {
               ))}
               {sendMutation.isPending && (
                 <div className="flex justify-start">
-                  <div className="bg-card flex max-w-[85%] items-center gap-3 rounded-2xl rounded-bl-md border px-4 py-3 text-sm">
+                  <div className="panel flex max-w-[85%] items-center gap-3 rounded-bl-md px-4 py-3 text-sm">
                     <ThinkingRing
                       seconds={waitedSeconds}
                       accent="text-primary"
@@ -642,7 +642,7 @@ export default function CoachPage() {
               aria-label="Nachricht"
               disabled={sendMutation.isPending}
               maxLength={2000}
-              className="bg-card placeholder:text-muted-foreground focus-visible:ring-ring min-h-11 flex-1 rounded-xl border px-4 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+              className="panel placeholder:text-muted-foreground focus-visible:ring-ring min-h-11 flex-1 px-4 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             />
             <Button
               type="submit"

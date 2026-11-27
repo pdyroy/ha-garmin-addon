@@ -1,125 +1,66 @@
 "use client";
 
-import { ChevronRight, HeartPulse, Minus, Plus, Timer } from "lucide-react";
+import { ChevronRight, Minus, Plus } from "lucide-react";
 
 import { Button } from "@acme/ui/button";
 
-import { sportIcon } from "~/lib/sport-labels";
 import { IngressLink as Link } from "./ingress-link";
 
-interface WorkoutCardProps {
+interface PlannedWorkoutProps {
   id?: string;
   title: string | null;
-  description: string | null;
-  sportType: string | null;
-  targetDurationMin: number | null;
-  targetDurationMax: number | null;
   targetHrZoneLow: number | null;
   targetHrZoneHigh: number | null;
-  explanation: string | null;
-  isLoading?: boolean;
-  onAdjust?: (direction: "harder" | "easier") => void;
+  onAdjust: (direction: "harder" | "easier") => void;
 }
 
-export function WorkoutCard({
+/**
+ * The planned session behind today's recommendation, as one line inside the
+ * recommendation card: its target zone, the step-by-step, and the two
+ * buttons that make it easier or harder. It used to be a card of its own,
+ * which put the same session on the page twice with two sets of actions.
+ */
+export function PlannedWorkout({
   id,
   title,
-  sportType,
-  targetDurationMin,
-  targetDurationMax,
   targetHrZoneLow,
   targetHrZoneHigh,
-  explanation,
-  isLoading,
   onAdjust,
-}: WorkoutCardProps) {
-  if (isLoading) {
-    return (
-      <div className="panel animate-pulse p-5">
-        <div className="bg-muted h-4 w-1/3 rounded" />
-        <div className="bg-muted mt-3 h-6 w-1/2 rounded" />
-        <div className="bg-muted mt-3 h-4 w-3/4 rounded" />
-      </div>
-    );
-  }
+}: PlannedWorkoutProps) {
+  if (!title || title.toLowerCase().includes("rest")) return null;
 
-  if (!title) {
-    return (
-      <section className="panel p-5">
-        <h2 className="text-sm font-medium">Heutiges Workout</h2>
-        <p className="text-muted-foreground mt-2 text-sm">
-          Für heute ist nichts geplant. Die Empfehlung oben gilt trotzdem.
-        </p>
-      </section>
-    );
-  }
-
-  const isRest = sportType === "rest";
-  const Icon = sportIcon(sportType);
+  // The duration is the recommendation's to state, once, above; this line
+  // adds only what the plan knows on top of it.
+  const zone =
+    targetHrZoneLow != null && targetHrZoneHigh != null
+      ? `Zone ${targetHrZoneLow}${targetHrZoneLow !== targetHrZoneHigh ? `–${targetHrZoneHigh}` : ""}`
+      : null;
 
   return (
-    <section className="panel flex flex-col p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-medium">Heutiges Workout</h2>
-        {id && !isRest && (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-4">
+      <p className="text-sm">
+        <span className="text-muted-foreground">Im Plan: </span>
+        {id ? (
           <Link
             href={`/workout/${id}`}
-            className="text-primary inline-flex items-center gap-0.5 text-xs font-medium hover:underline"
+            className="text-primary inline-flex items-center gap-0.5 font-medium hover:underline"
           >
-            Ablauf <ChevronRight className="size-3.5" aria-hidden />
+            {title}
+            <ChevronRight className="size-3.5" aria-hidden />
           </Link>
+        ) : (
+          <span className="font-medium">{title}</span>
         )}
-      </div>
-
-      <p className="mt-3 flex items-center gap-2 text-lg font-semibold">
-        <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden />
-        {title}
+        {zone && <span className="text-muted-foreground"> in {zone}</span>}
       </p>
-
-      {!isRest && (
-        <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {targetDurationMin != null && targetDurationMax != null && (
-            <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <Timer className="size-4" aria-hidden />
-              {targetDurationMin}–{targetDurationMax} min
-            </span>
-          )}
-          {targetHrZoneLow != null && targetHrZoneHigh != null && (
-            <span className="inline-flex items-center gap-1.5">
-              <HeartPulse className="size-4" aria-hidden />
-              Zone {targetHrZoneLow}
-              {targetHrZoneLow !== targetHrZoneHigh
-                ? `–${targetHrZoneHigh}`
-                : ""}
-            </span>
-          )}
-        </div>
-      )}
-
-      {explanation && (
-        <p className="text-muted-foreground mt-3 text-sm text-pretty">
-          {explanation}
-        </p>
-      )}
-
-      {!isRest && onAdjust && (
-        <div className="mt-auto flex flex-wrap gap-2 pt-4">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAdjust("easier")}
-          >
-            <Minus aria-hidden /> Leichter
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAdjust("harder")}
-          >
-            <Plus aria-hidden /> Härter
-          </Button>
-        </div>
-      )}
-    </section>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={() => onAdjust("easier")}>
+          <Minus aria-hidden /> Leichter
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => onAdjust("harder")}>
+          <Plus aria-hidden /> Härter
+        </Button>
+      </div>
+    </div>
   );
 }

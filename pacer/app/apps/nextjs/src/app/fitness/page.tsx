@@ -397,12 +397,12 @@ export default function FitnessPage() {
 
         {/* ── Current VO2max Hero ── */}
         {vo2max.isLoading ? (
-          <div className="bg-card animate-pulse rounded-2xl border p-6">
+          <div className="panel animate-pulse p-6">
             <div className="bg-muted mx-auto h-16 w-24 rounded" />
             <div className="bg-muted mx-auto mt-3 h-4 w-32 rounded" />
           </div>
         ) : latestVO2max ? (
-          <div className="bg-card rounded-2xl border p-6 text-center">
+          <div className="panel p-6 text-center">
             <p className="text-sm font-medium">Aktueller VO2max</p>
             <p className="text-info mt-1 text-5xl font-bold">
               {fmtNum(latestVO2max.value, 1)}
@@ -441,7 +441,7 @@ export default function FitnessPage() {
             )}
           </div>
         ) : (
-          <div className="bg-card rounded-2xl border p-6 text-center">
+          <div className="panel p-6 text-center">
             <p className="text-muted-foreground text-sm">
               Noch keine VO2max-Daten verfügbar. Absolviere ein paar Läufe mit
               Herzfrequenzmessung, um deine Werte zu sehen.
@@ -451,7 +451,7 @@ export default function FitnessPage() {
 
         {/* ── Fitness Age ── */}
         {fitnessAge && (
-          <div className="bg-card rounded-2xl border p-6">
+          <div className="panel p-6">
             <SectionHeader
               title="Fitnessalter"
               info="Das Alter, in dem der Durchschnitt der Referenzbevölkerung genau deinen VO2max hat. Quelle: Loe H, Rognmo Ø, Saltin B, Wisløff U. Aerobic Capacity Reference Data in 3816 Healthy Men and Women 20-90 Years. PLoS One 2013;8(5):e64319 (direkt gemessener VO2max, HUNT3-Studie, Norwegen). Wichtig: das ist eine andere Schreibweise deines VO2max-Perzentils, kein biologisches Alter — es sagt nichts aus, was der VO2max nicht schon sagt. Kommerzielle Werte mischen Schlaf, Lebensstil und Blutwerte dazu; wir tun das bewusst nicht, weil deren Gewichtung unveröffentlicht und damit nicht überprüfbar ist. Die Referenzgruppe ist norwegisch und gesund, deshalb zählt der Verlauf über die Zeit, nicht die absolute Zahl."
@@ -494,7 +494,7 @@ export default function FitnessPage() {
 
         {/* ── Garmin VO2 Max Chart ── */}
         {garminChartData.length > 0 ? (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title={
                 garminUsingFallback
@@ -591,7 +591,7 @@ export default function FitnessPage() {
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Garmin VO2 Max"
               info="Offizieller VO2max-Wert von deinem Garmin-Gerät. Garmin erfasst VO2max nur nach qualifizierenden Läufen im Freien (12+ Min mit Herzfrequenz)."
@@ -608,7 +608,7 @@ export default function FitnessPage() {
 
         {/* ── Estimated VO2 Max (UTH Formula) Chart ── */}
         {uthChartData.length > 0 && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title={`Geschätzter VO2 Max (UTH-Methode) — ${uthChartData.length} Schätzung${uthChartData.length === 1 ? "" : "en"} in ${chartDays}d`}
               info="VO2max geschätzt mit der Uth-Methode: VO2max = 15,3 × (HFmax / HFruhe). Diese Formel nutzt nur Ruhe- und Maximalpuls und kann daher durch Schwankungen des Ruhepulses stark tagesabhängig variieren. Genauigkeit ±5 ml/kg/min — nützlich als grobe Orientierung, aber weniger zuverlässig als Garmins Firstbeat-basierter Wert. Quelle: Uth N et al. (2004) Eur J Appl Physiol 91:111-115."
@@ -689,7 +689,7 @@ export default function FitnessPage() {
         {garminChartData.length === 0 &&
           uthChartData.length === 0 &&
           chartData.length > 0 && (
-            <div className="bg-card rounded-2xl border p-4">
+            <div className="panel p-4">
               <SectionHeader
                 title={`VO2max-Trend — ${chartData.length} Schätzung${chartData.length === 1 ? "" : "en"} in ${chartDays}d`}
                 info="VO2max = maximale Sauerstoffaufnahme, der Goldstandard der kardiorespiratorischen Fitness (ml/kg/min). Schätzmethoden: (1) Laufen: VO2 = 3,5 + 0,2×Geschwindigkeit, VO2max = VO2/%HFR. (2) Uth-Verhältnis: 15,3 × maxHF/Ruhepuls. Der Trend nutzt lineare Regression. Ein Zugewinn von 3,5 ml/kg/min senkt das Mortalitätsrisiko um ~15 %. Quelle: ACSM (2021), Uth et al. (2004)."
@@ -777,7 +777,7 @@ export default function FitnessPage() {
 
         {/* ── Percentile Card ── */}
         {latestVO2max && topPercent !== null && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Leistungsvergleich"
               info="Vergleicht deinen VO2max mit alters-/geschlechtsspezifischen Bevölkerungsperzentilen aus ACSM-Normdaten. Kategorien: Hervorragend (Top 5 %), Sehr gut (Top 20 %), Gut (Top 40 %), Mittelmäßig (Top 60 %), Schwach (unterste 40 %). Methode: Abgleich mit ACSM-Perzentiltabellen nach Altersgruppe und Geschlecht. Quelle: ACSM Guidelines for Exercise Testing (2021)."
@@ -835,7 +835,7 @@ export default function FitnessPage() {
         )}
 
         {/* ── Race Predictions ── */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <SectionHeader
             title="Rennprognosen"
             info="Geschätzte Rennzeiten nach vereinfachter VDOT-Methode. Formel: raceVO2 = VO2max × Distanzfaktor (5K: 95 %, 10K: 90 %, Halbmarathon: 83 %, Marathon: 78 %). Zeit = Distanz / ((raceVO2 - 3,5) / 0,2). Setzt geeignetes Tapering, Pacing und Bedingungen voraus. Quelle: Daniels J (2013) Daniels' Running Formula."
@@ -893,7 +893,7 @@ export default function FitnessPage() {
 
         {/* ── Race History Comparison ── */}
         {raceHistory.length > 0 && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Rennhistorie im Vergleich"
               info="Tatsächliche Zeiten aus letzten Laufaktivitäten, abgeglichen mit den prognostizierten Zeiten. Positive Abweichung = langsamer als prognostiziert. Negativ = schneller."
@@ -930,7 +930,7 @@ export default function FitnessPage() {
 
         {/* ── VDOT Pace Recommendations ── */}
         {latestVO2max && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Trainingstempo-Empfehlungen"
               info="Daniels-VDOT-basierte Tempozonen, abgeleitet vom aktuellen VO2max. Vereinfachtes Modell: Geschwindigkeit (m/min) = (VO2 - 3,5) / 0,2. Easy = 60-65 % VO2max, Marathon = 83 %, Threshold = 88-92 %, Intervall = 95-100 %. Quelle: Daniels J (2013) Daniels' Running Formula."
@@ -988,7 +988,7 @@ export default function FitnessPage() {
 
         {/* ── Running Shape Gauge ── */}
         {latestVO2max && (
-          <div className="bg-card rounded-2xl border p-4">
+          <div className="panel p-4">
             <SectionHeader
               title="Laufform"
               info="Zusammengesetzter Score (0–100), basierend auf: VO2max-Trend (+20 steigend, -10 sinkend), Trainingsumfang (bis zu +20), ACWR-Gesundheit (±10-20). Basis: 50."
@@ -1036,7 +1036,7 @@ export default function FitnessPage() {
         )}
 
         {/* ── Training Status ── */}
-        <div className="bg-card rounded-2xl border p-4">
+        <div className="panel p-4">
           <div className="flex items-center justify-between">
             <SectionHeader
               title="Training Status"

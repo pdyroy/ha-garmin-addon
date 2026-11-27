@@ -158,7 +158,7 @@ export default function CorrelationsPage() {
     >
       <div className="space-y-6">
         {/* ---- Period Selector ---- */}
-        <div className="bg-card inline-flex rounded-xl border p-1">
+        <div className="panel inline-flex p-1">
           {PERIODS.map((p) => (
             <button
               key={p.value}
@@ -184,16 +184,16 @@ export default function CorrelationsPage() {
           />
 
           {correlationsQuery.isLoading ? (
-            <div className="bg-card h-64 animate-pulse rounded-2xl border" />
+            <div className="panel h-64 animate-pulse" />
           ) : pairs.length === 0 ? (
-            <div className="bg-card rounded-2xl border p-6 text-center">
+            <div className="panel p-6 text-center">
               <p className="text-muted-foreground text-sm">
                 Nicht genug Daten für den gewählten Zeitraum. Versuche einen
                 längeren Zeitraum.
               </p>
             </div>
           ) : (
-            <div className="bg-card overflow-x-auto rounded-2xl border p-3">
+            <div className="panel overflow-x-auto p-3">
               <div
                 className="grid gap-0.5"
                 style={{
@@ -370,7 +370,7 @@ export default function CorrelationsPage() {
         )}
 
         {/* ---- Interpretation Guide ---- */}
-        <div className="bg-card rounded-2xl border">
+        <div className="panel">
           <button
             onClick={() => setGuideOpen((o) => !o)}
             className="flex w-full items-center justify-between p-4"

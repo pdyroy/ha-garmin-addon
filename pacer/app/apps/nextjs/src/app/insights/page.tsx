@@ -601,10 +601,7 @@ export default function InsightsPage() {
             {proactiveInsights.isLoading ? (
               <div className="space-y-3">
                 {[1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="bg-card animate-pulse rounded-2xl border p-4"
-                  >
+                  <div key={i} className="panel animate-pulse p-4">
                     <div className="bg-muted h-4 w-2/3 rounded" />
                     <div className="bg-muted mt-2 h-3 w-full rounded" />
                   </div>
@@ -623,7 +620,7 @@ export default function InsightsPage() {
                 )}
               </div>
             ) : (
-              <div className="bg-card rounded-2xl border p-4 text-center">
+              <div className="panel p-4 text-center">
                 <p className="text-muted-foreground text-sm">
                   Noch keine KI-Insights. Tippe auf „Insights aktualisieren“, um
                   die Analyse zu starten.
@@ -637,7 +634,7 @@ export default function InsightsPage() {
 
           {/* ── Weekly Summary ── */}
           {summary.isLoading ? (
-            <div className="bg-card animate-pulse rounded-2xl border p-4">
+            <div className="panel animate-pulse p-4">
               <div className="bg-muted h-4 w-32 rounded" />
               <div className="grid-metrics mt-3">
                 {[1, 2, 3].map((i) => (
@@ -646,7 +643,7 @@ export default function InsightsPage() {
               </div>
             </div>
           ) : summaryData ? (
-            <div className="bg-card rounded-2xl border p-4">
+            <div className="panel p-4">
               <SectionHeader
                 title="Diese Woche"
                 info="Wochenübersicht, die zentrale Metriken mit deinen persönlichen 30-Tage-Baselines vergleicht. Grün = besser als der Durchschnitt, Rot = darunter. Methode: Mittelwert der aktuellen Woche vs. 30-Tage-EMA-Baseline je Metrik (Schlaf, Aktivität, RHR, Stress, HRV). Schwelle: Abweichung >0,5 SD wird markiert. Quelle: Individuelles Monitoring mittels Z-Scores (Buchheit 2014)."
@@ -701,10 +698,7 @@ export default function InsightsPage() {
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="bg-card animate-pulse rounded-2xl border p-4"
-                >
+                <div key={i} className="panel animate-pulse p-4">
                   <div className="flex items-start gap-3">
                     <div className="bg-muted h-9 w-9 rounded-xl" />
                     <div className="flex-1 space-y-2">
@@ -727,7 +721,7 @@ export default function InsightsPage() {
               ))}
             </div>
           ) : (
-            <div className="bg-card rounded-2xl border p-6 text-center">
+            <div className="panel p-6 text-center">
               <Search
                 className="text-muted-foreground mx-auto size-8"
                 aria-hidden

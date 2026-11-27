@@ -74,7 +74,7 @@ export function LoadForecastCard() {
   const vo2Last = vo2?.points[vo2.points.length - 1];
 
   return (
-    <section className="bg-card rounded-2xl border p-5 shadow-sm">
+    <section className="panel p-5 shadow-sm">
       <div>
         <p className="text-muted-foreground text-sm font-medium">
           Blick nach vorn
