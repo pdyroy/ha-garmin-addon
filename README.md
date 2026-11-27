@@ -36,16 +36,25 @@ your local network.
 
 ![Pacer — the Heute dashboard](docs/screenshots/home-desktop.png)
 
-- **Today, answered first** — readiness score with its four drivers, how
-  sure it is and how fresh the data is, next to today's recommendation
-  (accept / skip / defer) and target strain
+- **Today, answered first** — readiness on its 0–100 scale with its four
+  drivers, how sure it is and how fresh the data is, next to today's
+  recommendation (accept / skip / defer); underneath, last night's
+  measurements, each on your own normal range
 - **Training load** — CTL / ATL / TSB (Banister), ACWR with absolute chronic
   load, ramp rate, what-if projections for today's session
+- **Running** — every run analysed from its stream: kilometre splits with
+  grade-adjusted pace, pace:heart-rate decoupling, best efforts, comparison
+  with similar runs; over time, weekly volume, aerobic efficiency and your
+  best times
+- **Strength** — a lifting log built for the gym floor: sets pre-filled from
+  last time, one tap to save, records (weight, estimated 1RM, volume) as they
+  fall, routines, your own exercises, import of sets recorded on the watch,
+  and coverage by movement pattern. Sets ticked without a connection are
+  kept on the device and sent when Pacer is reachable again
 - **Zones & fitness** — HR zone distribution, Seiler polarisation, VO2max
   trend, race predictions, Daniels training paces
 - **Body** — HRV against your own baseline, sleep debt and stages, vitals,
   intraday Body Battery, a meeting-vs-heart-rate Stress Board
-- **Strength** — sets logged in the add-on, coverage by movement pattern
 - **AI coach** — four specialists over one OpenAI-compatible backend
   (OpenRouter, Requesty, …) with a quality gate that flags figures not in
   your data; rules-based coaching works without any LLM
@@ -56,9 +65,11 @@ your local network.
 
 | | |
 |---|---|
-| ![Training](docs/screenshots/training-desktop.png) | ![HRV](docs/screenshots/hrv-desktop.png) |
-| ![Sleep](docs/screenshots/sleep-desktop.png) | ![Coach](docs/screenshots/coach-desktop.png) |
-| ![Light mode](docs/screenshots/home-light-desktop.png) | ![Phone](docs/screenshots/home-mobile.png) |
+| ![Run analysis](docs/screenshots/run-analysis-desktop.png) | ![Running over time](docs/screenshots/runs-desktop.png) |
+| ![Strength history](docs/screenshots/strength-history-desktop.png) | ![One exercise](docs/screenshots/strength-exercise-desktop.png) |
+| ![Training load](docs/screenshots/training-desktop.png) | ![Vitals](docs/screenshots/vitals-desktop.png) |
+| ![Sleep](docs/screenshots/sleep-desktop.png) | ![Dark mode](docs/screenshots/home-dark-desktop.png) |
+| ![Strength log on a phone](docs/screenshots/strength-log-mobile.png) | ![Heute on a phone](docs/screenshots/home-mobile.png) |
 
 ## Architecture
 

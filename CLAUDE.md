@@ -70,20 +70,46 @@ profile zone and falls back to `USER_TIMEZONE` (the add-on option the
 Python workers use). Do not reintroduce `toISOString().split("T")[0]` for
 calendar days.
 
-### UI design system (v2)
+### UI design system (v3, "Leistungsdiagnostik")
+The full system is in `docs/design/DESIGN.md`; product context in
+`docs/design/PRODUCT.md`. The short version:
 - Tokens live in `app/tooling/tailwind/theme.css`, each declared once with
   `light-dark()`. Status colours are semantic: `good`, `caution`,
   `elevated`, `concern`, `info` (`text-good`, `bg-concern/12`, …). Never use
   raw Tailwind palette colours or hex values in pages.
-- Surfaces use the `panel` utility; page headings use `page-title`
-  (both in `apps/nextjs/src/app/styles.css`). Section headings are
-  sentence case, `text-sm font-medium` — no uppercase eyebrows.
+- **A number is shown against its normal range.** `components/range-bar.tsx`
+  is the recurring figure: reach for it before adding a bare stat tile.
+- Surfaces use the `panel` utility; page headings `page-title`; measured
+  values `value`; small print and table headings `caption` (all in
+  `apps/nextjs/src/app/styles.css`). Section headings are sentence case,
+  `text-sm font-medium` — no uppercase eyebrows, no nested panels.
+- View and period switches use `components/segmented.tsx`.
+- The navigation rail (`rail` utility) is petrol in both themes and
+  re-declares the tokens used inside it. `light-dark()` is compiled to custom
+  properties that resolve on `:root`, so a scoped `color-scheme` cannot flip
+  them — do not try.
 - Icons come from `lucide-react`. Data maps that still carry emoji render
   through `components/glyph.tsx`; sport icons through `lib/sport-labels.ts`.
 - Navigation is defined once in `_components/app-nav.tsx` and rendered once
   by the root layout (sidebar, mobile bar, section tabs). Pages render only
   their `PageShell`.
-- User-facing copy is German, including engine/API-generated text.
+- User-facing copy is German, including engine/API-generated text. Format
+  numbers with `lib/format-number.ts` (`fmtNum`, `fmtKg`, `fmtClock`).
+
+### Strength log
+- The exercise catalogue is code (`packages/engine/src/pattern-coverage/
+  exercises.ts`); slugs are stored on every set — never rename one. The
+  athlete's own exercises are rows in `custom_exercise`, referenced as
+  `custom-<uuid>`.
+- A session is a calendar day. `strength.logExercise` replaces one
+  exercise's sets for one day. The log never calls it directly: every tick
+  goes into the offline queue (`apps/nextjs/src/lib/offline-queue.ts`, in
+  `localStorage`, latest payload per exercise and day), and `OfflineSync` in
+  the root layout sends it. The replace semantics are what make the queue
+  safe to retry — keep the mutation idempotent.
+- Records and the 1RM estimate live in `packages/engine/src/
+  strength-records/`, run analysis in `packages/engine/src/run-analysis/`.
+  Both are pure and unit-tested; change them there, not in a router.
 
 ### Garmin sync
 - `rootfs/app/scripts/garmin-sync.py` uses the `garminconnect` package, pinned
